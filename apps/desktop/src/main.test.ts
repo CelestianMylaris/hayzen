@@ -8,7 +8,13 @@ const handlers = new Map<string, (event: object, value?: unknown) => unknown>();
 const createServer = vi.fn();
 let install: { beforeInstall: () => Promise<void>; afterInstallFailed: () => Promise<void> };
 
+const windows: FakeWindow[] = [];
+
 class FakeWindow extends EventEmitter {
+  constructor() {
+    super();
+    windows.push(this);
+  }
   static getAllWindows = () => [];
   webContents = Object.assign(new EventEmitter(), {
     session: { setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() },
@@ -104,4 +110,30 @@ it("keeps the server closed while an update installs, even after a failed launch
   expect(createServer).toHaveBeenCalledTimes(1);
   await install.afterInstallFailed();
   await expect(bootstrap()).resolves.toMatchObject({ token: "t" });
+});
+
+it("lets only the app's own page write to the clipboard, and never read it", async () => {
+  createServer.mockResolvedValue(server());
+  await import("./main.js");
+  await vi.waitFor(() => expect(handlers.has("hayzen:bootstrap")).toBe(true));
+  const { webContents } = windows.at(-1)!;
+  const check = webContents.session.setPermissionCheckHandler.mock.calls[0]![0];
+  const request = webContents.session.setPermissionRequestHandler.mock.calls[0]![0];
+  const allowed = (
+    permission: string,
+    { url = "app://hayzen/", isMainFrame = true, wc = webContents as unknown } = {},
+  ) => {
+    const reply = vi.fn();
+    request(wc, permission, reply, { isMainFrame, requestingUrl: url });
+    const requested = reply.mock.calls[0]![0];
+    expect(check(wc, permission, url, { isMainFrame })).toBe(requested);
+    return requested;
+  };
+  const write = "clipboard-sanitized-write";
+  expect(allowed(write)).toBe(true);
+  expect(allowed("clipboard-read")).toBe(false);
+  expect(allowed("media")).toBe(false);
+  expect(allowed(write, { url: "https://example.org/" })).toBe(false);
+  expect(allowed(write, { isMainFrame: false })).toBe(false);
+  expect(allowed(write, { wc: {} })).toBe(false);
 });
