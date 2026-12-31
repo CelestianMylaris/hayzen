@@ -2,6 +2,7 @@ import type { CourseId, CourseMaterial } from "@hayzen/contracts";
 import { clockToMinutes, type TodayMeeting } from "@hayzen/core";
 import { useEffect, useState } from "react";
 import type { TransportStatus } from "~/rpc/client";
+import { clockLabel } from "~/lib/format";
 import { isWritable } from "./Library";
 
 export function canOpenClass(status: TransportStatus, opening: boolean) {
@@ -81,9 +82,8 @@ export function deskShelf(
 
 /** "1:05 PM" for minutes of the local day. */
 export function clockOf(minutes: number): string {
-  const h = Math.floor(minutes / 60) % 24;
-  const m = minutes % 60;
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return clockLabel(`${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`);
 }
 
 /** The current time, refreshed every 30 seconds: enough for a minutes-left label. */

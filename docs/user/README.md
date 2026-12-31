@@ -173,7 +173,7 @@ For security, Hayzen stays loopback-only (`127.0.0.1`) until you turn on pairing
 2. On your computer, open **Settings → iPad & Mobile** and click **Show QR code** (this automatically enables local Wi-Fi access for paired devices; if your OS firewall prompts, allow Hayzen on private networks).
 3. Point your phone or iPad's **Camera** app at the QR code and open the link — it pairs automatically with a 5-minute single-use code.
 4. On iPhone or iPad, Safari asks you to tap **Share → Add to Home Screen** (on Android, use your browser menu → **Add to Home screen**). Open Hayzen from your Home Screen: it runs full screen and stays paired.
-5. On phones, use **Today**, **Courses**, **Cards**, and **Ask** (pending Inbox approvals stay desktop-only). On iPads and tablets, write on lecture PDFs with **Apple Pencil** (a finger scrolls and pinches to zoom; tap the hand button to write with a finger instead).
+5. On phones, use **Today**, **Courses**, **Cards**, and **Ask** (pending Inbox approvals stay desktop-only). **Today** ends with the next deadlines of all courses. Tap a course for its points and attendance, every sheet with its result, and its files; PDFs and pictures open in the app. Changing or syncing anything stays on the computer. On iPads and tablets, write on lecture PDFs with **Apple Pencil** (a finger scrolls and pinches to zoom; tap the hand button to write with a finger instead).
 6. Take notes in **notebooks**: open the library, pick your class and tap **+** for a new notebook (lined, grid, dotted or blank paper). Add pages at the end of a notebook, and group notebooks into folders per class.
 7. Tap the **side by side** button to put the lecture on the left and your notes on the right. Drag the bar between them to resize.
 8. Turn on **Follow** in the desktop Side View to keep it on the same page and spot as the iPad; with two sides open, pick **Left**, **Right** or **Both**. The other way round, tap the computer button on the iPad to open whatever the desktop has open.
@@ -183,7 +183,7 @@ Paired devices only receive scoped study access (Today, courses, materials, note
 
 ### Use Hayzen with your computer off
 
-Open the companion once while connected. Today, grades, deadlines, the iPad calendar and flashcards save automatically. The offline banner shows when the copy was saved. Use **Cards** on a phone or **Library → Flashcards** on iPad. Reviews sync in order when the computer comes back. Ask and university updates need a live connection.
+Open the companion once while connected. Today, courses, grades, deadlines, the iPad calendar and flashcards save automatically. Course files on a phone need the connection. The offline banner shows when the copy was saved. Use **Cards** on a phone or **Library → Flashcards** on iPad. Reviews sync in order when the computer comes back. Ask and university updates need a live connection.
 
 On iPad, tap the pin beside a notebook or PDF in **Library**. Open it under **Available offline** to read or write. Each PDF can be up to 20 MiB, with 150 MiB for all pins. **New notebook** lets you choose a class and paper even offline. Reconnect to send your ink. If pages changed, use **Save recovery copy** to export the draft. Keep that file for reference. Anyone using this browser profile can read saved work. Sync first, then choose **Forget this device** to clear it.
 

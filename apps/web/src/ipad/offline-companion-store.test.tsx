@@ -27,7 +27,7 @@ it("renders saved courses with the offline time and rejects stale writes after a
   const html = renderToStaticMarkup(
     <>
       <OfflineBanner cachedAt={snapshot!.cachedAt} retry={() => undefined} />
-      <CoursesTab semester={snapshot!.semester} />
+      <CoursesTab semester={snapshot!.semester} onOpen={() => undefined} />
     </>,
   );
   expect(html).toContain("Computer offline · saved just now");

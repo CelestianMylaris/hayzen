@@ -1,6 +1,6 @@
 import { CompanionFlashcards, useDeck } from "./CompanionFlashcards";
 import { type Companion, OfflineBanner } from "./useCompanion";
-import type { SemesterView } from "@hayzen/contracts";
+import type { CourseId, CourseMaterial, SemesterView } from "@hayzen/contracts";
 import {
   addCalendarDays,
   classifyUrgency,
@@ -14,6 +14,7 @@ import {
 } from "@hayzen/core";
 import {
   BookOpen,
+  ChevronRight,
   Layers,
   CalendarDays,
   LogOut,
@@ -30,7 +31,18 @@ import { type LiveRpcClient } from "~/rpc/client";
 import { AskPanel } from "./AskPanel";
 import { ChangeRow } from "./TodayList";
 import { clockOf, useClock } from "./classMode";
+import {
+  BackButton,
+  comingUp,
+  CourseFiles,
+  CourseScreen,
+  FileScreen,
+  useBackStack,
+  WorkRow,
+} from "./PhoneCourse";
 import { Mascot } from "~/components/Mascot";
+
+const COMING_UP_LIMIT = 10;
 
 type Tab = "today" | "courses" | "cards" | "ask";
 
@@ -73,7 +85,21 @@ export function PhoneApp({
   const [confirmForget, setConfirmForget] = useState(false);
   const [forgetting, setForgetting] = useState(false);
 
+  const [courseId, setCourseId] = useState<CourseId>();
+  const [file, setFile] = useState<CourseMaterial>();
+  const course = semester?.courses.find((c) => c.id === courseId);
+  const now = useClock();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const depth = (courseId ? 1 : 0) + (file ? 1 : 0);
+  useBackStack(depth, (at) => {
+    if (at < 2) setFile(undefined);
+    if (at < 1) setCourseId(undefined);
+  });
+  const goBack = () => history.back();
+
   const selectTab = (next: Tab) => {
+    // Any tab leaves the open course; tapping Courses again returns to the list.
+    if (depth > 0) history.go(-depth);
     if (next === "ask") setAskMounted(true);
     setTab(next);
   };
@@ -105,7 +131,42 @@ export function PhoneApp({
         </div>
       )}
       {tab === "cards" && <CompanionFlashcards review={review} />}
-      {tab !== "cards" && tab !== "ask" && (
+      {tab === "courses" && file && (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex flex-none items-center gap-2 border-b border-border px-4">
+            <BackButton label="Back" onClick={goBack} />
+            <p className="min-w-0 flex-1 truncate text-right text-sm font-medium">{file.title}</p>
+          </div>
+          <FileScreen key={file.id} material={file} transport={transport} />
+        </div>
+      )}
+      {/* The course stays in place behind an open file, so going back keeps the scroll position. */}
+      {tab === "courses" && semester && course && (
+        <main
+          key={course.id}
+          className={cx(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-8",
+            file && "hidden",
+          )}
+        >
+          <BackButton label="Courses" onClick={goBack} />
+          <CourseScreen
+            course={course}
+            semester={semester}
+            now={now}
+            tz={tz}
+            files={
+              <CourseFiles
+                courseId={course.id}
+                transport={transport}
+                online={status.kind === "open"}
+                onOpen={setFile}
+              />
+            }
+          />
+        </main>
+      )}
+      {(tab === "today" || (tab === "courses" && !course)) && (
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
           {tab === "today" && (
             <div className="pt-6">
@@ -171,7 +232,7 @@ export function PhoneApp({
           ) : tab === "today" ? (
             <TodayTab semester={semester} />
           ) : (
-            <CoursesTab semester={semester} />
+            <CoursesTab semester={semester} onOpen={setCourseId} />
           )}
         </main>
       )}
@@ -213,6 +274,15 @@ function TodayTab({ semester }: { readonly semester: SemesterView }) {
     () => buildDayTimeline(semester, tomorrow, now, tz),
     [semester, tomorrow, now, tz],
   );
+  // Today and tomorrow have their own lists; overdue work belongs here, first.
+  const later = useMemo(() => {
+    const listed = new Set(
+      [...today, ...next].flatMap((e) => (e.kind === "due" ? [e.assessment.id] : [])),
+    );
+    return comingUp(semester, now, tz)
+      .filter(({ assessment }) => !listed.has(assessment.id))
+      .slice(0, COMING_UP_LIMIT);
+  }, [semester, today, next, now, tz]);
   const noTimetable = timesUnknown(semester);
   const lead = todayLead({
     noTimetable,
@@ -265,6 +335,22 @@ function TodayTab({ semester }: { readonly semester: SemesterView }) {
         now={now}
         noTimetable={noTimetable}
       />
+      {later.length > 0 && (
+        <section className="mt-4">
+          <h2 className="mb-1 text-xs font-medium text-muted-foreground">Coming up</h2>
+          <ul className="divide-y divide-border/70">
+            {later.map(({ assessment, course }) => (
+              <WorkRow
+                key={assessment.id}
+                assessment={assessment}
+                course={course}
+                now={now}
+                tz={tz}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
@@ -386,7 +472,13 @@ export function EntryBody({
   );
 }
 
-export function CoursesTab({ semester }: { readonly semester: SemesterView }) {
+export function CoursesTab({
+  semester,
+  onOpen,
+}: {
+  readonly semester: SemesterView;
+  readonly onOpen: (id: CourseId) => void;
+}) {
   const now = useClock();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const rows = useMemo(
@@ -417,33 +509,37 @@ export function CoursesTab({ semester }: { readonly semester: SemesterView }) {
       ) : (
         <ul className="divide-y divide-border/70">
           {rows.map(({ course, percent, next }) => (
-            <li key={course.id} className="flex gap-3 py-3">
-              <span
-                aria-hidden
-                className={cx(
-                  "mt-1 h-9 w-1 flex-none rounded-full",
-                  COURSE_COLOR[course.color].bar,
-                )}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-baseline gap-2">
-                  <span
-                    className={cx(
-                      "font-mono text-[0.85rem] font-semibold",
-                      COURSE_COLOR[course.color].text,
+            <li key={course.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(course.id)}
+                className="flex w-full cursor-pointer items-center gap-3 py-3 text-left"
+              >
+                <span
+                  aria-hidden
+                  className={cx("h-9 w-1 flex-none rounded-full", COURSE_COLOR[course.color].bar)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <span
+                      className={cx(
+                        "font-mono text-[0.85rem] font-semibold",
+                        COURSE_COLOR[course.color].text,
+                      )}
+                    >
+                      {course.code}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{course.name}</span>
+                    {percent !== null && (
+                      <span className="flex-none text-sm tabular-nums">{percent.toFixed(1)}%</span>
                     )}
-                  >
-                    {course.code}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{course.name}</span>
-                  {percent !== null && (
-                    <span className="flex-none text-sm tabular-nums">{percent.toFixed(1)}%</span>
-                  )}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {next ? `Next: ${next.title} · ${dueLabel(next.due, now, tz)}` : "Nothing due"}
-                </p>
-              </div>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {next ? `Next: ${next.title} · ${dueLabel(next.due, now, tz)}` : "Nothing due"}
+                  </span>
+                </span>
+                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </button>
             </li>
           ))}
         </ul>
