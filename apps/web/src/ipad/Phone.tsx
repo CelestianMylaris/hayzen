@@ -22,7 +22,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { HayzenMark } from "~/components/HayzenMark";
 import { COURSE_COLOR, cx, dueLabel, formatDay } from "~/lib/format";
 import { examLabel, findNextClass } from "~/lib/schedule";
@@ -37,11 +37,13 @@ import {
   CourseFiles,
   CourseScreen,
   FileScreen,
+  focusOnOpen,
   useBackStack,
   WorkRow,
 } from "./PhoneCourse";
 import { Mascot } from "~/components/Mascot";
 
+/** Deadlines still ahead; overdue work comes on top, so it never hides them. */
 const COMING_UP_LIMIT = 10;
 
 type Tab = "today" | "courses" | "cards" | "ask";
@@ -91,15 +93,25 @@ export function PhoneApp({
   const now = useClock();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const depth = (courseId ? 1 : 0) + (file ? 1 : 0);
-  useBackStack(depth, (at) => {
+  const back = useBackStack(depth, (at) => {
     if (at < 2) setFile(undefined);
     if (at < 1) setCourseId(undefined);
   });
-  const goBack = () => history.back();
+  const goBack = () => back(1);
+  const closeAll = useCallback(() => {
+    setFile(undefined);
+    setCourseId(undefined);
+    back(2);
+  }, [back]);
+  // A sync can archive the open course.
+  const gone = semester !== undefined && courseId !== undefined && !course;
+  useEffect(() => {
+    if (gone) closeAll();
+  }, [gone, closeAll]);
 
   const selectTab = (next: Tab) => {
     // Any tab leaves the open course; tapping Courses again returns to the list.
-    if (depth > 0) history.go(-depth);
+    if (depth > 0) closeAll();
     if (next === "ask") setAskMounted(true);
     setTab(next);
   };
@@ -131,11 +143,17 @@ export function PhoneApp({
         </div>
       )}
       {tab === "cards" && <CompanionFlashcards review={review} />}
-      {tab === "courses" && file && (
+      {tab === "courses" && course && file && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex flex-none items-center gap-2 border-b border-border px-4">
             <BackButton label="Back" onClick={goBack} />
-            <p className="min-w-0 flex-1 truncate text-right text-sm font-medium">{file.title}</p>
+            <h1
+              ref={focusOnOpen}
+              tabIndex={-1}
+              className="min-w-0 flex-1 truncate text-right text-sm font-medium outline-none"
+            >
+              {file.title}
+            </h1>
           </div>
           <FileScreen key={file.id} material={file} transport={transport} />
         </div>
@@ -279,9 +297,9 @@ function TodayTab({ semester }: { readonly semester: SemesterView }) {
     const listed = new Set(
       [...today, ...next].flatMap((e) => (e.kind === "due" ? [e.assessment.id] : [])),
     );
-    return comingUp(semester, now, tz)
-      .filter(({ assessment }) => !listed.has(assessment.id))
-      .slice(0, COMING_UP_LIMIT);
+    const rest = comingUp(semester, now, tz).filter((w) => !listed.has(w.assessment.id));
+    const ahead = rest.findIndex((w) => dueSortKeyMs(w.assessment.due) >= now.getTime());
+    return ahead < 0 ? rest : rest.slice(0, ahead + COMING_UP_LIMIT);
   }, [semester, today, next, now, tz]);
   const noTimetable = timesUnknown(semester);
   const lead = todayLead({

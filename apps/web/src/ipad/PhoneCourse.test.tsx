@@ -8,6 +8,7 @@ import type {
 } from "@hayzen/contracts";
 import { parseDueAt } from "@hayzen/core";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { byFolder, comingUp, CourseScreen, workStatus } from "./PhoneCourse";
 
@@ -100,4 +101,38 @@ it("groups files by folder, sorted by number", () => {
     ["", ["Skript"]],
     ["Blätter", ["Blatt 9", "Blatt 10"]],
   ]);
+});
+
+it("shows an exam that names only its course code, without a made-up time", () => {
+  const exams = [
+    {
+      id: "ex_1",
+      courseCode: course.code,
+      examType: "Final",
+      date: "2027-03-03",
+      startTime: "09:00",
+      endTime: "11:00",
+      deferral: { originalDate: "2027-02-20", status: "submitted", timeTba: true },
+    },
+  ];
+  const html = renderToStaticMarkup(
+    <CourseScreen
+      course={course}
+      semester={{ ...semester, exams } as unknown as SemesterView}
+      now={now}
+      tz={tz}
+      files={null}
+    />,
+  );
+  expect(html).toContain("(tentative)");
+  expect(html).toContain("Time TBA");
+  expect(html).not.toContain("9:00");
+});
+
+it("keeps the desktop store out of the phone's points card", () => {
+  // The store reaches a font chunk the offline shell cannot list, which fails the build.
+  for (const name of ["CourseworkSection", "section"]) {
+    const source = readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), "utf8");
+    expect(source).not.toMatch(/components\/bits|state\/store/);
+  }
 });

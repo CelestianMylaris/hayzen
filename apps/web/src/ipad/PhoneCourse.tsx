@@ -1,5 +1,5 @@
 import type { Assessment, Course, CourseMaterial, SemesterView } from "@hayzen/contracts";
-import { classifyUrgency, dueSortKeyMs, isPastWork } from "@hayzen/core";
+import { classifyUrgency, dueSortKeyMs, examCourse, isPastWork } from "@hayzen/core";
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CourseworkSection } from "~/components/CourseworkSection";
@@ -20,17 +20,23 @@ import {
 import { examLabel } from "~/lib/schedule";
 import { PdfPage, pageAspect, usePdfPage } from "~/pdf/PdfPage";
 import { usePdfDocument } from "~/pdf/usePdfDocument";
+import { HayzenRpcError } from "@hayzen/contracts/protocol";
 import { errorMessage, type LiveRpcClient } from "~/rpc/client";
-import { needsDownload } from "./Library";
+import { isWritable, needsDownload } from "./Library";
 import { PageStack } from "./PageStack";
 
 const LINK_TYPE = "application/vnd.hayzen.link";
 
-/** Lets the phone's own back button or back swipe close `depth` open screens, one at a time. */
+/**
+ * Lets the phone's own back button or back swipe close `depth` open screens, one at a time.
+ * Returns the way to do the same from a button.
+ */
 export function useBackStack(depth: number, onBack: (depth: number) => void) {
-  const back = useRef(onBack);
-  back.current = onBack;
+  const latest = useRef(onBack);
+  latest.current = onBack;
   const pushed = useRef(0);
+  // history.go() finishes later; a second tap before that would leave the app.
+  const leaving = useRef(false);
   useEffect(() => {
     while (pushed.current < depth) history.pushState({ hzDepth: ++pushed.current }, "");
   }, [depth]);
@@ -38,12 +44,26 @@ export function useBackStack(depth: number, onBack: (depth: number) => void) {
     const onPop = (e: PopStateEvent) => {
       const at: unknown = e.state?.hzDepth;
       pushed.current = typeof at === "number" ? at : 0;
-      back.current(pushed.current);
+      leaving.current = false;
+      latest.current(pushed.current);
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (pushed.current > 0) history.go(-pushed.current);
+      pushed.current = 0;
+    };
+  }, []);
+  return useCallback((screens: number) => {
+    const steps = Math.min(screens, pushed.current);
+    if (steps <= 0 || leaving.current) return;
+    leaving.current = true;
+    history.go(-steps);
   }, []);
 }
+
+/** Moves keyboard and screen-reader focus to a screen's title when it opens. */
+export const focusOnOpen = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
 /** What one piece of work says about itself: its result, or how soon it is due. */
 export function workStatus(
@@ -89,7 +109,7 @@ export function WorkRow({
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm">
+        <span className="block text-sm break-words">
           {course && (
             <span
               className={cx(
@@ -102,9 +122,11 @@ export function WorkRow({
           )}
           {a.title}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
-          {detail.join(" · ") || "No date yet"}
-        </span>
+        {detail.length > 0 && (
+          <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+            {detail.join(" · ")}
+          </span>
+        )}
         {a.feedback && (
           <span className="mt-1 block text-xs whitespace-pre-line text-muted-foreground">
             {a.feedback}
@@ -177,23 +199,29 @@ export function CourseScreen({
       open: items.filter((a) => isOpenWork(a, now, tz)),
       // The newest result first.
       done: items.filter((a) => !isOpenWork(a, now, tz)).reverse(),
-      exams: semester.exams.filter((e) => e.courseId === course.id),
+      exams: semester.exams
+        .filter((e) => examCourse(semester, e)?.id === course.id)
+        .sort((a, b) => a.date.localeCompare(b.date)),
     };
   }, [semester, course.id, now, tz]);
   return (
     <>
-      <header className="pt-1 pb-5">
+      <header className="pt-1 pb-3">
         <p className={cx("font-mono text-sm font-semibold", COURSE_COLOR[course.color].text)}>
           {course.code}
         </p>
-        <h1 className="mt-0.5 font-display text-[1.45rem] leading-tight font-bold">
+        <h1
+          ref={focusOnOpen}
+          tabIndex={-1}
+          className="mt-0.5 font-display text-[1.45rem] leading-tight font-bold break-words outline-none"
+        >
           {course.name}
         </h1>
         {safeHttpUrl(course.lmsUrl) && (
           <button
             type="button"
             onClick={() => openExternal(course.lmsUrl)}
-            className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-xs text-muted-foreground"
           >
             Open course page <ExternalLink className="size-3" aria-hidden />
           </button>
@@ -209,10 +237,11 @@ export function CourseScreen({
           {exams.map((e) => (
             <li key={e.id} className="py-2.5 text-sm">
               {examLabel(e)}
+              {e.deferral?.status === "submitted" && " (tentative)"}
               <span className="mt-0.5 block text-xs text-muted-foreground">
                 {[
                   formatDay(e.date, { weekday: "short", month: "short", day: "numeric" }),
-                  clockLabel(e.startTime),
+                  e.deferral?.timeTba ? "Time TBA" : clockLabel(e.startTime),
                   e.location,
                 ]
                   .filter(Boolean)
@@ -291,6 +320,15 @@ export function CourseFiles({
   const [materials, setMaterials] = useState<ReadonlyArray<CourseMaterial>>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
+  const [fileError, setFileError] = useState<string>();
+  // A download can finish after the student has left the course.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (!online) return;
     let alive = true;
@@ -314,12 +352,20 @@ export function CourseFiles({
 
   const open = async (m: CourseMaterial) => {
     if (m.mimeType === LINK_TYPE) return openExternal(m.remoteUrl);
-    setError(undefined);
+    setFileError(undefined);
+    if (!isWritable(m) || !needsDownload(m)) return onOpen(m);
     setOpening(m.id);
     try {
-      onOpen(needsDownload(m) ? await transport.call("materials.download", { id: m.id }) : m);
+      const file = await transport.call("materials.download", { id: m.id });
+      if (!mounted.current) return;
+      // The computer reports a refused file in the answer instead of failing.
+      if (file.sha256) onOpen(file);
+      else setFileError(`${m.title}: ${file.error ?? "Could not download this file."}`);
     } catch (err) {
-      setError(`${m.title}: ${errorMessage(err)}`);
+      const signIn = err instanceof HayzenRpcError && err.code === "Unauthorized";
+      setFileError(
+        `${m.title}: ${signIn ? "Sign in to your university in Hayzen on your computer, then try again." : errorMessage(err)}`,
+      );
     } finally {
       setOpening(undefined);
     }
@@ -328,17 +374,18 @@ export function CourseFiles({
   return (
     <section className="mb-6">
       <h2 className="mb-1 text-xs font-medium text-muted-foreground">Files</h2>
-      {error && (
-        <p role="alert" className="py-2 text-sm text-destructive-foreground">
-          {error}
+      {(fileError ?? error) && (
+        <p role="alert" className="py-2 text-sm break-words text-destructive-foreground">
+          {fileError ?? error}
         </p>
       )}
-      {!online ? (
+      {!online && (
         <p className="py-2 text-sm text-muted-foreground">
           Files open while your computer is connected.
         </p>
-      ) : !materials ? (
-        !error && <p className="py-2 text-sm text-muted-foreground">Loading…</p>
+      )}
+      {!materials ? (
+        online && !error && <p className="py-2 text-sm text-muted-foreground">Loading…</p>
       ) : folders.length === 0 ? (
         <p className="py-2 text-sm text-muted-foreground">No files yet.</p>
       ) : (
@@ -361,7 +408,7 @@ export function CourseFiles({
                 <li key={m.id}>
                   <button
                     type="button"
-                    disabled={opening !== undefined}
+                    disabled={opening !== undefined || (!online && m.mimeType !== LINK_TYPE)}
                     onClick={() => void open(m)}
                     className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 py-2 text-left text-sm disabled:opacity-60"
                   >
@@ -415,12 +462,7 @@ export function FileScreen({
 }) {
   const url = m.sha256 ? transport.fileUrl(m.sha256) : null;
   if (url && m.mimeType === "application/pdf") return <PdfScreen url={url} />;
-  if (url && m.mimeType.startsWith("image/"))
-    return (
-      <div className="min-h-0 flex-1 overflow-auto">
-        <img src={url} alt={m.title} className="w-full" />
-      </div>
-    );
+  if (url && m.mimeType.startsWith("image/")) return <ImageScreen url={url} title={m.title} />;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-sm text-muted-foreground">
       <p>Hayzen can’t show this kind of file on a phone.</p>
@@ -434,6 +476,37 @@ export function FileScreen({
         </button>
       )}
     </div>
+  );
+}
+
+/** In a page stack like a PDF, so it zooms the same way. */
+function ImageScreen({ url, title }: { readonly url: string; readonly title: string }) {
+  const [aspect, setAspect] = useState(0.75);
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <p className="p-8 text-center text-sm text-destructive-foreground">
+        This picture could not be opened.
+      </p>
+    );
+  return (
+    <PageStack
+      count={1}
+      aspectOf={() => aspect}
+      penDown={false}
+      renderPage={() => (
+        <img
+          src={url}
+          alt={title}
+          draggable={false}
+          onLoad={({ currentTarget: img }) =>
+            setAspect(img.naturalHeight / Math.max(1, img.naturalWidth))
+          }
+          onError={() => setFailed(true)}
+          className="size-full object-contain"
+        />
+      )}
+    />
   );
 }
 

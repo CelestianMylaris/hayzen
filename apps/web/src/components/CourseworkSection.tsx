@@ -1,6 +1,6 @@
 import type { Course } from "@hayzen/contracts";
 import { Check, ExternalLink, ListChecks, X } from "lucide-react";
-import { Progress, Section } from "~/components/bits";
+import { Progress, Section } from "~/components/section";
 import { Badge } from "~/components/ui/badge";
 import { openExternal } from "~/lib/external";
 import { relativeTime } from "~/lib/format";
@@ -23,7 +23,7 @@ export function CourseworkSection({
       aside={
         <button
           type="button"
-          className="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+          className="inline-flex cursor-pointer items-center gap-1 hover:text-fg pointer-coarse:-my-3 pointer-coarse:min-h-11"
           onClick={() => openExternal(c.url)}
         >
           Open <ExternalLink size={11} aria-hidden />

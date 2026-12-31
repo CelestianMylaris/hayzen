@@ -20,7 +20,7 @@ const applyScheme = () => document.documentElement.classList.toggle("dark", dark
 applyScheme();
 dark.addEventListener("change", applyScheme);
 
-// Paired devices can't read the desktop's settings, so times follow the device's own clock.
+// Paired devices can't read the desktop's settings, so times follow the browser's language.
 setClockFormat(
   new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 ? "12h" : "24h",
 );
