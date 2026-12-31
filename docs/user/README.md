@@ -58,6 +58,14 @@ To connect later, or to sign in again:
 
    Your MyOntarioTech timetable, exams and official grades do not sync yet. Projected letter grades and GPA use Ontario Tech's undergraduate 4.3 scale (A+ from 90%, D from 50%; no C-, D+ or D-).
 
+   At the **University of Freiburg**, sign in to [ILIAS](https://ilias.uni-freiburg.de/) with your UniAccount. Hayzen syncs:
+   - **ILIAS** — current courses, exercise deadlines and hand-in times, the files in folders, wikis and your own groups, and the corrected sheets your tutor returned (in a folder named after the sheet). Points written on a corrected sheet are not read. PDFs download after each sync; videos and files over 20 MB open in the browser
+   - **Mechanik (Experimentalphysik 1)** — recommended dates for the exercise sheets, the mandatory mock exam and the exam, from the lecturers' information sheet for WiSe 2026/27. Sheets are not handed in, so mark them submitted when you're done
+   - **Einführung in die Programmierung** — sheets with deadlines, slides, recordings and the exam date, from its [public course page](https://proglang.github.io/teaching/26ws/eidp.html).
+   - **git.proglang.de** — click **Sign in** on its row in Settings → University for your points per sheet, tutorial attendance, presentations and later deadlines. A sheet counts as handed in once its deadline has passed and its last automatic check succeeded
+
+   If you handed a sheet in on paper or a partner uploaded it, mark it submitted yourself. Your HISinOne timetable, exams and grades do not sync yet.
+
    Select **York University (Keele Campus)** and sign in to [eClass](https://eclass.yorku.ca/) with Passport York. This connection reads active courses and due or closing dates visible in the Moodle timeline. Submitted work may disappear from the timeline. [Import your timetable](#import-a-york-timetable) separately from Calendar. Grades, files and degree audits do not sync. Projections use York's undergraduate nine-point scale. Percentage cutoffs are guidelines.
 
    Select **Concordia University (Montreal)**, click **LOGIN** on [Moodle](https://moodle.concordia.ca/moodle/my/) and sign in with your Concordia account. Then click **Sign in again** beside **SIS Portal** to connect the Student Centre separately.
