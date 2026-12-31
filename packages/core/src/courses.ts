@@ -408,6 +408,14 @@ function capitalizeSeason(season: AcademicSeason): string {
 export function parseAcademicTerm(text: string): ParsedAcademicTerm | null {
   if (!text) return null;
 
+  // 0. German semesters, with the label parseGermanSemester writes. WiSe starts in October, so it orders as fall.
+  const german = text.match(/(?<![\p{L}\p{N}])(?:WiSe (20\d{2})\/(\d{2})|SoSe (20\d{2}))(?!\d)/u);
+  if (german) {
+    return german[3]
+      ? { season: "summer", year: Number(german[3]), label: german[0] }
+      : { season: "fall", year: Number(german[1]), label: german[0] };
+  }
+
   // 1. Full-year ranges like "Fall/Winter 2026-2027" or "2026-2027" or "2026/27"
   const fullYear = text.match(/\b(20\d{2})\s*[-/]\s*(?:20)?(\d{2})\b/);
   if (fullYear) {

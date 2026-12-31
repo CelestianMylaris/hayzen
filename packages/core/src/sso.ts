@@ -1,4 +1,5 @@
 import type { Connection, ConnectionProvider, UniversityId } from "@hayzen/contracts";
+import { coursePointsSite, isCoursePointsHomeUrl } from "./course-points.js";
 import {
   getUniversity,
   isBrightspaceHomeUrl,
@@ -184,6 +185,10 @@ export function isPlatformSignInCompleteUrl(
         return false;
       }
     }
+    case "course_points": {
+      const site = coursePointsSite(uni);
+      return site !== undefined && isCoursePointsHomeUrl(url, site);
+    }
     case "uachieve_audit":
       if (!uni.audit) return false;
       return uni.audit.driver === "peoplesoft_cs"
@@ -273,6 +278,7 @@ export function configuredProvidersForUniversity(universityId: UniversityId): Co
   if (uni.sis) out.push("banner_sis");
   if (uni.audit) out.push("uachieve_audit");
   if (uni.examPortalUrl) out.push("western_exams");
+  if (coursePointsSite(uni)) out.push("course_points");
   return out;
 }
 

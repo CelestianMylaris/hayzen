@@ -139,6 +139,7 @@ export const PlatformDriverKindSchema = z.enum([
   "canvas_lms",
   "moodle_lms",
   "blackboard_lms",
+  "ilias_lms",
 ]);
 export type PlatformDriverKind = z.infer<typeof PlatformDriverKindSchema>;
 
@@ -363,6 +364,25 @@ export const CourseSchema = z.object({
   /** The student's current grade as the LMS totals it, when the instructor lets students see it. */
   lmsGrade: z
     .object({ percent: z.number().min(0).max(1000), letter: z.string().min(1).max(20).optional() })
+    .optional(),
+  /** Points towards passing and tutorial attendance, from a course's own submission site. */
+  coursework: z
+    .object({
+      points: z.number().min(0),
+      /** The most the student could have by now. */
+      pointsSoFar: z.number().min(0),
+      courseMax: z.number().min(0),
+      passPoints: z.number().min(0),
+      sheetPoints: z.number().min(0),
+      tutorialPoints: z.number().min(0),
+      /** Sheets handed in but not graded yet. */
+      pendingSheets: z.number().min(0),
+      presentations: z.number().min(0),
+      requiredPresentations: z.number().min(0).optional(),
+      tutorials: z.array(z.object({ sheet: z.number().int(), attended: z.boolean() })),
+      url: HttpUrlSchema,
+      observedAt: z.string().datetime({ offset: true }),
+    })
     .optional(),
   /** Unread counts the LMS reports for this course at the last sync (feedback, discussion posts, unattempted quizzes). */
   lmsUpdates: z
@@ -625,6 +645,8 @@ export const SourceKindSchema = z.enum([
   "brightspace_calendar",
   "brightspace_file",
   "moodle_activity",
+  "ilias_exercise",
+  "course_page",
   "canvas_assignment",
   "canvas_announcement",
   "blackboard_assignment",
@@ -709,6 +731,7 @@ export const ChangeSchema = z.object({
     "brightspace_sync",
     "canvas_sync",
     "moodle_sync",
+    "ilias_sync",
     "blackboard_sync",
     "ai_assistant",
     "reconciler",
@@ -748,6 +771,7 @@ export const ConnectionProviderSchema = z.enum([
   "banner_sis",
   "uachieve_audit",
   "western_exams",
+  "course_points",
 ]);
 export type ConnectionProvider = z.infer<typeof ConnectionProviderSchema>;
 

@@ -1,4 +1,6 @@
 import { matchesPeopleSoftComponentBase } from "./peoplesoft.js";
+import type { CoursePageConfig } from "./course-page.js";
+import { iliasMembershipsPath } from "./ilias.js";
 import { isSupportedTimezone } from "./time.js";
 import type {
   PlatformDriverKind,
@@ -53,6 +55,40 @@ export interface BlackboardDriverConfig {
   readonly origin: string;
   /** Default IANA zone for due dates reported by Blackboard Learn. */
   readonly timeZone: string;
+}
+
+export interface IliasDriverConfig {
+  readonly driver: "ilias_lms";
+  readonly origin: string;
+  /** IANA zone of the dates ILIAS shows next to files. */
+  readonly timeZone: string;
+  /** Courses that publish their sheets on a public page instead. Each lists one semester. */
+  readonly coursePages?: readonly CoursePageConfig[];
+  /** ILIAS courses that give their dates only in a document. Each lists one semester. */
+  readonly courseSchedules?: readonly IliasCourseSchedule[];
+}
+
+/** Dates copied by hand from a course's own document. Nothing is handed in on ILIAS, so students mark them done. */
+export interface IliasCourseSchedule {
+  /** Part of the saved ids; never change it. */
+  readonly key: string;
+  /** The course's ILIAS reference number. Only its members get the dates. */
+  readonly courseRefId: string;
+  readonly term: string;
+  /** The file the dates come from. */
+  readonly documentRefId: string;
+  readonly items: ReadonlyArray<{
+    readonly key: string;
+    readonly title: string;
+    readonly kind: "Assignment" | "Exam";
+    /** A date, or a date and time with its offset. */
+    readonly due: string;
+    readonly availableFrom?: string;
+    /** What the document says, shown as the source. */
+    readonly quote: string;
+    /** The sheet itself; the document when omitted. */
+    readonly fileRefId?: string;
+  }>;
 }
 
 export interface BannerSsbDriverConfig {
@@ -179,7 +215,8 @@ export interface UniversityProfile {
     | BrightspaceDriverConfig
     | CanvasDriverConfig
     | MoodleDriverConfig
-    | BlackboardDriverConfig;
+    | BlackboardDriverConfig
+    | IliasDriverConfig;
   readonly sis?: SisDriverConfig;
   readonly audit?: AuditDriverConfig;
 }
@@ -606,6 +643,160 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
         skipTerms: ["Default Term"],
       },
       // No `sis` or `audit`: there are no drivers for ACORN or Degree Explorer.
+    },
+    freiburg: {
+      id: "freiburg",
+      name: "University of Freiburg",
+      shortName: "Freiburg",
+      domain: "uni-freiburg.de",
+      portalName: "HISinOne",
+      portalUrl: "https://campus.uni-freiburg.de/",
+      courseExample: "Mathematik I",
+      semesters: ["Summer", "Fall"],
+      // German grades run from 1.0 (best) to 5.0. Averages assume higher is better, so no grade is given points
+      // until official grades sync from HISinOne.
+      gpaMaximum: 5,
+      letterGrades: [],
+      gradePoints: {},
+      failingGrades: ["5.0", "5,0"],
+      lms: {
+        driver: "ilias_lms",
+        origin: "https://ilias.uni-freiburg.de",
+        timeZone: "Europe/Berlin",
+        coursePages: [
+          {
+            key: "eidp_26ws",
+            code: "EidP",
+            name: "Einführung in die Programmierung",
+            term: "WiSe 2026/27",
+            url: "https://proglang.github.io/teaching/26ws/eidp.html",
+            points: {
+              name: "git.proglang.de",
+              origin: "https://admin.proglang.de",
+              repoOrigin: "https://git.proglang.de",
+              slug: "2026WS-EidP",
+              requiredPresentations: 2,
+            },
+          },
+        ],
+        courseSchedules: [
+          {
+            key: "mechanik_26ws",
+            courseRefId: "1335561",
+            term: "WiSe 2026/27",
+            documentRefId: "4332656",
+            items: [
+              {
+                key: "blatt01",
+                title: "Aufgabenblatt 01",
+                kind: "Assignment",
+                due: "2026-10-29",
+                quote: "Recommended: Bearbeitung bis 29.10.26",
+                fileRefId: "3198329",
+              },
+              {
+                key: "blatt02",
+                title: "Aufgabenblatt 02",
+                kind: "Assignment",
+                due: "2026-11-05",
+                quote: "Recommended: Bearbeitung bis 05.11.26",
+                fileRefId: "3198325",
+              },
+              {
+                key: "blatt03",
+                title: "Aufgabenblatt 03",
+                kind: "Assignment",
+                due: "2026-11-12",
+                quote: "Recommended: Bearbeitung bis 12.11.26",
+                fileRefId: "3198326",
+              },
+              {
+                key: "blatt04",
+                title: "Aufgabenblatt 04",
+                kind: "Assignment",
+                due: "2026-11-19",
+                quote: "Recommended: Bearbeitung bis 19.11.26",
+                fileRefId: "3198327",
+              },
+              {
+                key: "blatt05",
+                title: "Aufgabenblatt 05",
+                kind: "Assignment",
+                due: "2026-11-26",
+                quote: "Recommended: Bearbeitung bis 26.11.26",
+                fileRefId: "3198330",
+              },
+              {
+                key: "blatt06",
+                title: "Aufgabenblatt 06",
+                kind: "Assignment",
+                due: "2026-12-03",
+                quote: "Recommended: Bearbeitung bis 03.12.26",
+                fileRefId: "3198328",
+              }, // Printed as "03.13.26".
+              {
+                key: "blatt07",
+                title: "Aufgabenblatt 07",
+                kind: "Assignment",
+                due: "2026-12-11",
+                quote: "Recommended: Bearbeitung bis 11.12.26",
+                fileRefId: "3198334",
+              },
+              {
+                key: "blatt08",
+                title: "Aufgabenblatt 08",
+                kind: "Assignment",
+                due: "2026-12-18",
+                quote: "Recommended: Bearbeitung bis 18.12.26",
+                fileRefId: "3198333",
+              },
+              {
+                key: "blatt09",
+                title: "Aufgabenblatt 09",
+                kind: "Assignment",
+                due: "2027-01-14",
+                quote: "Recommended: Bearbeitung bis 14.01.27",
+                fileRefId: "3198332",
+              },
+              {
+                key: "blatt10",
+                title: "Aufgabenblatt 10",
+                kind: "Assignment",
+                due: "2027-01-26",
+                quote: "Recommended: Bearbeitung bis 26.01.27",
+                fileRefId: "3198335",
+              },
+              // The course asks for this sheet instead of 11 and 12; dated like exercise 11.
+              {
+                key: "blatt11bc",
+                title: "Aufgabenblatt 11 BC",
+                kind: "Assignment",
+                due: "2027-02-04",
+                quote: "Recommended: Bearbeitung bis 04.02.27",
+                fileRefId: "3382174",
+              },
+              {
+                key: "probeklausur",
+                title: "Probeklausur (Studienleistung, Abgabe per E-Mail)",
+                kind: "Assignment",
+                due: "2027-01-21T18:00:00+01:00",
+                availableFrom: "2027-01-15",
+                quote:
+                  "Einsendung der bearbeiteten Probeklausur (ungeachtet der erreichten Punktzahl) bis zum 21. Jan. 2027, 18:00 Uhr",
+              },
+              {
+                key: "klausur",
+                title: "Klausur",
+                kind: "Exam",
+                due: "2027-03-03T09:00:00+01:00",
+                quote:
+                  "Die schriftliche Klausur findet am 03. März 2027, 9:00 Uhr in Präsenz statt",
+              },
+            ],
+          },
+        ],
+      },
+      // No `sis`: there is no HISinOne driver yet.
     },
     yorku: {
       id: "yorku",
@@ -1259,6 +1450,11 @@ export function universityLetterGrade(
   return match ? match[0] : "F";
 }
 
+/** Whether sync lists course files that Hayzen can download through the session. */
+export function lmsHasFiles(uni: UniversityProfile): boolean {
+  return isBrightspaceLms(uni) || uni.lms?.driver === "ilias_lms";
+}
+
 /** Canvas and Moodle only read JSON through the session; Brightspace also has files, PDFs and the study browser. */
 export function isBrightspaceLms(uni: UniversityProfile): boolean {
   return !uni.lms || uni.lms.driver === "brightspace_d2l";
@@ -1270,26 +1466,33 @@ export function lmsOrigin(uni: UniversityProfile): string {
 
 export function lmsName(
   uni: UniversityProfile,
-): "Canvas" | "Moodle" | "Blackboard" | "Brightspace" {
+): "Canvas" | "Moodle" | "Blackboard" | "ILIAS" | "Brightspace" {
+  if (uni.lms?.driver === "ilias_lms") return "ILIAS";
   if (uni.lms?.driver === "canvas_lms") return "Canvas";
   if (uni.lms?.driver === "blackboard_lms") return "Blackboard";
   return uni.lms?.driver === "moodle_lms" ? "Moodle" : "Brightspace";
 }
 
 export function lmsHomeUrl(uni: UniversityProfile): string {
+  if (uni.lms?.driver === "ilias_lms") return uni.lms.origin + iliasMembershipsPath;
   if (uni.lms?.driver === "canvas_lms") return `${uni.lms.origin}/courses`;
   if (uni.lms?.driver === "blackboard_lms") return `${uni.lms.origin}/ultra/`;
   if (uni.lms?.driver === "moodle_lms") return `${uni.lms.origin}${uni.lms.basePath ?? ""}/my/`;
   return `${lmsOrigin(uni)}/d2l/home`;
 }
 
-/** A Canvas, Moodle, or Blackboard home page on the configured origin. Only an API call proves the session. */
+/** A Canvas, Moodle, Blackboard or ILIAS home page on the configured origin. Only an API call proves the session. */
 export function isSessionLmsHomeUrl(url: string, uni: UniversityProfile): boolean {
   try {
     const parsed = new URL(url);
     const lms = uni.lms;
     if (!lms || lms.driver === "brightspace_d2l") return false;
     if (parsed.protocol !== "https:" || parsed.origin !== lms.origin) return false;
+    if (lms.driver === "ilias_lms")
+      return (
+        parsed.pathname === "/ilias.php" &&
+        /^il(?:dashboard|membershipoverview)gui$/i.test(parsed.searchParams.get("baseClass") ?? "")
+      );
     if (lms.driver === "canvas_lms")
       return /^\/(?:courses(?:\/\d+)?\/?|dashboard\/?)?$/.test(parsed.pathname);
     if (lms.driver === "blackboard_lms")

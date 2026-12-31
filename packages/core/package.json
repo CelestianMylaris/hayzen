@@ -7,6 +7,9 @@
   "exports": {
     "./universities": "./src/universities.ts",
     "./moodle": "./src/moodle.ts",
+    "./ilias": "./src/ilias.ts",
+    "./course-page": "./src/course-page.ts",
+    "./course-points": "./src/course-points.ts",
     "./canvas": "./src/canvas.ts",
     "./blackboard": "./src/blackboard.ts",
     "./practice": "./src/practice.ts",

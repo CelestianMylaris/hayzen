@@ -492,17 +492,23 @@ export function mergeSyncedAssessment(
   if (!prev) return fresh;
   const lmsGraded = fresh.score !== null || fresh.state === "graded";
   const lmsExcused = fresh.state === "excused";
-  // Canvas and Blackboard send each item with its current grade, so a posted grade that is gone was taken back.
+  // Canvas, Blackboard and course sites send each item with its current grade, so a posted grade that is gone was taken back.
   const lmsRetracted =
-    (fresh.id.startsWith("asmt_canvas_") || fresh.id.startsWith("asmt_bb_")) &&
-    prev.displayedGrade !== undefined &&
-    !lmsGraded;
+    /^asmt_(?:canvas|bb|ilias)_/.test(fresh.id) && prev.displayedGrade !== undefined && !lmsGraded;
+  // ILIAS drops the hand-in time when the student deletes the upload; a manual "submitted" has none.
+  const handInWithdrawn =
+    fresh.id.startsWith("asmt_ilias_") && !!prev.submittedAt && !fresh.submittedAt;
   const score = lmsExcused || lmsRetracted ? fresh.score : (fresh.score ?? prev.score);
   let state = fresh.state;
   if (!lmsGraded && !lmsExcused) {
     if (prev.state === "excused") state = "excused";
     else if (score !== null) state = "graded";
-    else if (!fresh.submissionTracked && fresh.state !== "missing" && prev.state === "submitted")
+    else if (
+      !fresh.submissionTracked &&
+      !handInWithdrawn &&
+      fresh.state !== "missing" &&
+      prev.state === "submitted"
+    )
       state = "submitted";
   }
   const { drop: lmsDrop, ...reported } = fresh;
