@@ -320,7 +320,8 @@ export function CourseFiles({
   const [materials, setMaterials] = useState<ReadonlyArray<CourseMaterial>>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
-  const [fileError, setFileError] = useState<string>();
+  /** Shown under the file that was tapped, where the student is looking. */
+  const [fileError, setFileError] = useState<{ readonly id: string; readonly text: string }>();
   // A download can finish after the student has left the course.
   const mounted = useRef(false);
   useEffect(() => {
@@ -360,12 +361,15 @@ export function CourseFiles({
       if (!mounted.current) return;
       // The computer reports a refused file in the answer instead of failing.
       if (file.sha256) onOpen(file);
-      else setFileError(`${m.title}: ${file.error ?? "Could not download this file."}`);
+      else setFileError({ id: m.id, text: file.error ?? "Could not download this file." });
     } catch (err) {
       const signIn = err instanceof HayzenRpcError && err.code === "Unauthorized";
-      setFileError(
-        `${m.title}: ${signIn ? "Sign in to your university in Hayzen on your computer, then try again." : errorMessage(err)}`,
-      );
+      setFileError({
+        id: m.id,
+        text: signIn
+          ? "Sign in to your university in Hayzen on your computer, then try again."
+          : errorMessage(err),
+      });
     } finally {
       setOpening(undefined);
     }
@@ -374,9 +378,9 @@ export function CourseFiles({
   return (
     <section className="mb-6">
       <h2 className="mb-1 text-xs font-medium text-muted-foreground">Files</h2>
-      {(fileError ?? error) && (
+      {error && (
         <p role="alert" className="py-2 text-sm break-words text-destructive-foreground">
-          {fileError ?? error}
+          {error}
         </p>
       )}
       {!online && (
@@ -424,6 +428,14 @@ export function CourseFiles({
                     )}
                     <span className="min-w-0 flex-1 break-words">{m.title}</span>
                   </button>
+                  {fileError?.id === m.id && (
+                    <p
+                      role="alert"
+                      className="pb-2 pl-6.5 text-xs break-words text-destructive-foreground"
+                    >
+                      {fileError.text}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
