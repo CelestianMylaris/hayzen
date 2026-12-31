@@ -490,6 +490,30 @@ describe("Western Student Center sign-in", () => {
   });
 });
 
+describe("Course site sign-in", () => {
+  it("starts the university sign-in and closes once the course list opens", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const signIn = bridge.openSignInWindow("freiburg", "course_points");
+    const win = await vi.waitFor(() => {
+      expect(createdWindows[0]?.loadURL).toHaveBeenCalled();
+      return createdWindows[0]!;
+    });
+    const home = "https://admin.proglang.de/api/users/me/courses";
+    expect(win.loadURL).toHaveBeenCalledWith(
+      `https://admin.proglang.de/auth/login?next=${encodeURIComponent(home)}`,
+    );
+    win.webContents.url = "https://auth.proglang.de/auth?client_id=orchestration";
+    win.webContents.emit("did-finish-load");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(win.isDestroyed()).toBe(false);
+
+    win.webContents.url = home;
+    win.webContents.emit("did-navigate", {}, home);
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+    await signIn;
+  });
+});
+
 describe("Western Exam Schedule sign-in", () => {
   it("verifies the schedule after a One Experience landing page instead of waiting for an exact URL", async () => {
     const bridge = createElectronBrightspaceBridge(() => null);

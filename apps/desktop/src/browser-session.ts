@@ -27,6 +27,9 @@ import { canvasCoursesPath } from "@hayzen/core/canvas";
 import { buildCanvasApiScript } from "./canvas-session-fetch.js";
 import { blackboardMePath } from "@hayzen/core/blackboard";
 import { buildBlackboardApiScript } from "./blackboard-session-fetch.js";
+import { iliasMembershipsPath, isIliasFilePath, isIliasSignedIn } from "@hayzen/core/ilias";
+import { coursePointsSignInUrl, coursePointsSite } from "@hayzen/core/course-points";
+import { buildIliasScript } from "./ilias-session-fetch.js";
 import type {
   BrightspaceBridge,
   BrightspaceFetchResult,
@@ -525,7 +528,9 @@ export function createElectronBrightspaceBridge(
         ? buildMoodleApiScript(uni.lms, apiPath)
         : uni.lms?.driver === "blackboard_lms"
           ? buildBlackboardApiScript(lmsOrigin(uni), apiPath)
-          : buildCanvasApiScript(lmsOrigin(uni), apiPath);
+          : uni.lms?.driver === "ilias_lms"
+            ? buildIliasScript(uni.lms, apiPath)
+            : buildCanvasApiScript(lmsOrigin(uni), apiPath);
     if (!script) return empty;
     try {
       // Separate world so same-origin page scripts cannot tamper with this fetch.
@@ -543,6 +548,10 @@ export function createElectronBrightspaceBridge(
       return (
         "data" in result && Array.isArray((result.data as { courses?: unknown } | null)?.courses)
       );
+    }
+    if (uni.lms?.driver === "ilias_lms") {
+      const { data } = await executeLmsFetch(win, uni, iliasMembershipsPath);
+      return typeof data === "string" && isIliasSignedIn(data);
     }
     if (uni.lms?.driver === "blackboard_lms") {
       const result = await executeLmsFetch(win, uni, blackboardMePath);
@@ -1203,6 +1212,9 @@ export function createElectronBrightspaceBridge(
         const cookies = await bsSession.cookies.get({ url: lmsHomeUrl(uni) });
         if (cookies.some((c) => isLive(c) && c.name.startsWith("MoodleSession") && !!c.value))
           return true;
+      } else if (uni.lms?.driver === "ilias_lms") {
+        const cookies = await bsSession.cookies.get({ url: uni.lms.origin, name: "PHPSESSID" });
+        if (cookies.some((c) => isLive(c) && c.value.length > 0)) return true;
       } else if (uni.lms?.driver === "canvas_lms") {
         const cookies = await bsSession.cookies.get({
           url: uni.lms.origin,
@@ -1289,9 +1301,12 @@ export function createElectronBrightspaceBridge(
     let startUrl =
       platform === "brightspace" && uni.lms?.driver === "brightspace_d2l" && uni.lms.ssoEntryUrl
         ? uni.lms.ssoEntryUrl
-        : lmsHomeUrl(uni);
+        : uni.lms?.driver === "ilias_lms"
+          ? `${uni.lms.origin}/login.php?cmd=force_login`
+          : lmsHomeUrl(uni);
     let windowTitle = `Sign in to ${uni.shortName} — Hayzen`;
 
+    const pointsSite = coursePointsSite(uni);
     const sisStart = sisEntryUrl(uni);
     const auditStart = auditEntryUrl(uni);
     if (platform === "banner_sis" && uni.sis && sisStart) {
@@ -1314,6 +1329,9 @@ export function createElectronBrightspaceBridge(
     } else if (platform === "western_exams" && uni.examPortalUrl) {
       startUrl = uni.examPortalUrl;
       windowTitle = "Sign in to Western Exam Schedule — Hayzen";
+    } else if (platform === "course_points" && pointsSite) {
+      startUrl = coursePointsSignInUrl(pointsSite);
+      windowTitle = `Sign in to ${pointsSite.name} — Hayzen`;
     } else {
       targetPlatform = "brightspace";
     }
@@ -1942,6 +1960,16 @@ export function createElectronBrightspaceBridge(
 
   const fetchBinary = async (universityId: UniversityId, apiPath: string, signal?: AbortSignal) => {
     const uni = getUniversity(universityId);
+    if (uni.lms?.driver === "ilias_lms" && isIliasFilePath(apiPath)) {
+      const res = await fetchJson(universityId, apiPath, signal);
+      const file = res.data as { base64: string; contentType: string } | null;
+      return {
+        status: res.status,
+        bytes: Buffer.from(file?.base64 ?? "", "base64"),
+        contentType: file?.contentType ?? "application/octet-stream",
+        redirectedToSso: res.redirectedToSso,
+      };
+    }
     const bsSession = await getReadySession(universityId);
     if (!isBrightspaceLms(uni)) {
       return {
