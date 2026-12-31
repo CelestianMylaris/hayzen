@@ -24,6 +24,7 @@ export const PROPOSER: Readonly<
 > = {
   brightspace_sync: { label: "Found during sync", icon: <RefreshCw className="size-3" /> },
   moodle_sync: { label: "Found during Moodle sync", icon: <RefreshCw className="size-3" /> },
+  ilias_sync: { label: "Found during ILIAS sync", icon: <RefreshCw className="size-3" /> },
   canvas_sync: { label: "Found during Canvas sync", icon: <RefreshCw className="size-3" /> },
   blackboard_sync: {
     label: "Found during Blackboard sync",

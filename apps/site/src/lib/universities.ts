@@ -46,6 +46,10 @@ export const ADAPTERS: Readonly<
     name: "Moodle",
     detail: "Active courses and upcoming deadlines from the Moodle timeline.",
   },
+  ilias_lms: {
+    name: "ILIAS",
+    detail: "Current courses and groups, their files, exercise deadlines and hand-ins.",
+  },
   blackboard_lms: {
     name: "Blackboard",
     detail: "Active courses, gradebook columns, released grades, totals, and announcements.",

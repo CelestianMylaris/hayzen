@@ -18,6 +18,8 @@ const KIND_LABEL: Readonly<Record<SourceKind, string>> = {
   brightspace_calendar: "Calendar entry",
   brightspace_file: "Course file",
   moodle_activity: "Moodle activity",
+  ilias_exercise: "ILIAS exercise",
+  course_page: "Course page",
   canvas_assignment: "Canvas assessment",
   canvas_announcement: "Canvas announcement",
   blackboard_assignment: "Blackboard assessment",

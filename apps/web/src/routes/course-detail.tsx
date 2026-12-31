@@ -57,6 +57,7 @@ import {
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { isManualAssessment } from "~/components/AddDialogs";
 import { CourseDiscussions } from "~/components/CourseDiscussions";
+import { CourseworkSection } from "~/components/CourseworkSection";
 import { EmptyNote, InlineError, PageHeader, Section, SourceChip } from "~/components/bits";
 import { useAttachToAi } from "~/components/chat/ComposerContextChips";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
@@ -1759,6 +1760,7 @@ function CourseDetail({ courseId }: { readonly courseId: string }) {
           )}
         </div>
         <div className="flex flex-col gap-6">
+          {course.coursework && <CourseworkSection coursework={course.coursework} now={now} />}
           <MaterialsSection course={course} />
           {!isDemo &&
             course.brightspaceOrgId &&

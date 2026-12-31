@@ -5,6 +5,7 @@ import type {
   UniversityManifestSummary,
 } from "@hayzen/contracts";
 import { getUniversity, listUniversitySummaries, lmsName } from "@hayzen/core";
+import { coursePointsSite } from "@hayzen/core/course-points";
 import {
   AlertCircle,
   Check,
@@ -261,6 +262,7 @@ export function ConnectSheet() {
     banner_sis: summary?.capabilities.timetable ?? false,
     uachieve_audit: summary?.capabilities.degreeAudit ?? false,
     western_exams: Boolean(profile.examPortalUrl),
+    course_points: coursePointsSite(profile) !== undefined,
   };
 
   const connFor = (p: ConnectionProvider): Connection | undefined =>
@@ -433,7 +435,9 @@ export function ConnectSheet() {
             role="status"
             aria-live="polite"
           >
-            {PROVIDER_ORDER.filter((p) => p !== "western_exams" || supported[p]).map((p) => (
+            {PROVIDER_ORDER.filter(
+              (p) => (p !== "western_exams" && p !== "course_points") || supported[p],
+            ).map((p) => (
               <PlatformRow
                 key={p}
                 provider={p}
