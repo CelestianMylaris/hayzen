@@ -50,9 +50,12 @@ import type {
   RetiredAssessment,
   SemesterStore,
 } from "../interfaces.js";
+import { syncIliasLms } from "../connectors/ilias-sync.js";
 import { syncMoodleLms } from "../connectors/moodle-sync.js";
 import { syncCanvasLms } from "../connectors/canvas-sync.js";
 import { syncBlackboardLms } from "../connectors/blackboard-sync.js";
+import { syncCoursePoints } from "../connectors/course-points-sync.js";
+import { coursePointsSite } from "@hayzen/core/course-points";
 import { syncWesternExams } from "../connectors/western-exams-sync.js";
 import { incomingCourseTerm, singleAcademicTerm } from "../db/term-archive.js";
 import { parseBrightspaceContentToc } from "../materials/service.js";
@@ -171,7 +174,9 @@ export function createBrightspaceService(deps: {
       (conn) =>
         conn.universityId === universityId &&
         (conn.provider === "brightspace" ||
-          (!uni.separateSisSignIn && conn.provider !== "western_exams")) &&
+          (!uni.separateSisSignIn &&
+            conn.provider !== "western_exams" &&
+            conn.provider !== "course_points")) &&
         (conn.state === "connected" ||
           conn.state === "syncing" ||
           conn.state === "waiting_for_signin"),
@@ -243,6 +248,10 @@ export function createBrightspaceService(deps: {
           );
         }
 
+        const pointsSite = targetPlatform === "course_points" ? coursePointsSite(uni) : undefined;
+        if (targetPlatform === "course_points" && (!pointsSite || !deps.bridge.fetchPortalPage))
+          throw new HayzenRpcError("Unavailable", "This school has no course site to sign in to.");
+
         const prevSemester = await deps.store.getSemester();
         const prevByProvider = new Map(
           prevSemester.connections
@@ -288,6 +297,23 @@ export function createBrightspaceService(deps: {
                 latest.connections.find((connection) => connection.provider === targetPlatform) ??
                 waiting
               );
+            } finally {
+              await deps.bridge.endSync?.().catch(() => undefined);
+            }
+          }
+
+          if (pointsSite) {
+            try {
+              // This only confirms the sign-in; the sync that follows stores the points.
+              await syncCoursePoints({
+                site: pointsSite,
+                universityId,
+                bridge: deps.bridge,
+                store: deps.store,
+                previous: prevTarget,
+              });
+              const latest = await deps.store.getSemester();
+              return latest.connections.find((c) => c.provider === targetPlatform) ?? waiting;
             } finally {
               await deps.bridge.endSync?.().catch(() => undefined);
             }
@@ -566,7 +592,8 @@ export function createBrightspaceService(deps: {
           if (
             uni.lms?.driver === "canvas_lms" ||
             uni.lms?.driver === "moodle_lms" ||
-            uni.lms?.driver === "blackboard_lms"
+            uni.lms?.driver === "blackboard_lms" ||
+            uni.lms?.driver === "ilias_lms"
           ) {
             const saved =
               uni.lms.driver === "moodle_lms"
@@ -580,14 +607,23 @@ export function createBrightspaceService(deps: {
                       signal,
                       emit,
                     })
-                  : await syncCanvasLms({
-                      config: uni.lms,
-                      universityId,
-                      bridge: deps.bridge,
-                      store: deps.store,
-                      signal,
-                      emit,
-                    });
+                  : uni.lms.driver === "ilias_lms"
+                    ? await syncIliasLms({
+                        config: uni.lms,
+                        universityId,
+                        bridge: deps.bridge,
+                        store: deps.store,
+                        signal,
+                        emit,
+                      })
+                    : await syncCanvasLms({
+                        config: uni.lms,
+                        universityId,
+                        bridge: deps.bridge,
+                        store: deps.store,
+                        signal,
+                        emit,
+                      });
             const connection = await deps.store.getConnection();
             emit({
               platform: "brightspace",

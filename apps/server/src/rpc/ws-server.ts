@@ -39,7 +39,7 @@ import {
 import type { AiService, BrightspaceBridge, SemesterStore, SecretStore } from "../interfaces.js";
 import {
   getUniversity,
-  isBrightspaceLms,
+  lmsHasFiles,
   listUniversitySummaries,
   semesterCalendarFile,
 } from "@hayzen/core";
@@ -977,7 +977,7 @@ export async function startRpcServer(deps: RpcServerDeps): Promise<StartedRpcSer
           });
           if (controller.signal.aborted) return;
         }
-        if (dataDir && isBrightspaceLms(getUniversity(universityId))) {
+        if (dataDir && lmsHasFiles(getUniversity(universityId))) {
           await prefetchBrightspacePdfs(dataDir, store, bridge, universityId, controller.signal);
         }
       } catch {

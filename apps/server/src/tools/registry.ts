@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  type Course,
   AssessmentIdSchema,
   CourseIdSchema,
   CourseSyllabusSchema,
@@ -163,6 +164,13 @@ function gradeItems(plan: GradePlan | undefined, assessments: readonly Assessmen
  * All academic query tools are strictly read-only. Suggested edits go through `propose_change`,
  * creating a pending Inbox Change for explicit student approval.
  */
+/** Links into the student's own repository contain their university account name, which no AI provider needs. */
+function withoutAccountLinks(course: Course) {
+  if (!course.coursework) return course;
+  const { url: _url, ...coursework } = course.coursework;
+  return { ...course, coursework };
+}
+
 const BASE_TOOLS = [
   defineTool({
     name: "list_terms",
@@ -504,7 +512,7 @@ const BASE_TOOLS = [
 
       return {
         data: scopedToolData(termId, {
-          course,
+          course: withoutAccountLinks(course),
           ...(termId ? { archive: semester.termLabel, readOnly: true } : {}),
           outlines,
           ...(unread && !termId
@@ -574,7 +582,10 @@ const BASE_TOOLS = [
       return {
         data: {
           course: course ? { id: course.id, code: course.code, name: course.name } : null,
-          assessment,
+          assessment:
+            course?.coursework && assessment.url?.startsWith(course.coursework.url)
+              ? { ...assessment, url: undefined }
+              : assessment,
           sources: sources.map(compactSourceSummary),
           ...(allSources.length > sources.length ? { totalSources: allSources.length } : {}),
         },
@@ -879,6 +890,8 @@ const BASE_TOOLS = [
             (s.kind === "brightspace_grade" ||
               s.kind === "canvas_assignment" ||
               s.kind === "blackboard_assignment" ||
+              s.kind === "ilias_exercise" ||
+              s.kind === "course_page" ||
               s.kind === "syllabus" ||
               s.kind === "manual"),
         )

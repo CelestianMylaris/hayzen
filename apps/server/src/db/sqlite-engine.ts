@@ -1399,7 +1399,7 @@ export class SqliteEngine {
 
   applyBrightspaceSync(payload: {
     universityId: UniversityId;
-    lmsDriver?: "canvas_lms" | "moodle_lms" | "blackboard_lms";
+    lmsDriver?: "canvas_lms" | "moodle_lms" | "blackboard_lms" | "ilias_lms";
     completeEnrollmentOrgIds?: readonly string[];
     /** Each course's title as the LMS lists it, by course ID, to tell an old uncleaned name from the student's own. */
     lmsCourseTitles?: Readonly<Record<string, string>>;
@@ -1492,6 +1492,7 @@ export class SqliteEngine {
           ...(prev ? { name: oldTitle ? c.name : prev.name, color: prev.color } : {}),
           ...(prev?.syllabus ? { syllabus: prev.syllabus } : {}),
           ...(!c.grading && prev?.grading ? { grading: prev.grading } : {}),
+          ...(!c.coursework && prev?.coursework ? { coursework: prev.coursework } : {}),
           ...(prev?.instructor ? { instructor: prev.instructor } : {}),
           ...(prev?.email ? { email: prev.email } : {}),
         };
@@ -1623,7 +1624,9 @@ export class SqliteEngine {
               ? "ann_moodle_%"
               : payload.lmsDriver === "blackboard_lms"
                 ? "ann_bb_%"
-                : "ann_bs_%";
+                : payload.lmsDriver === "ilias_lms"
+                  ? "ann_ilias_%"
+                  : "ann_bs_%";
         const delSyncedCourseAnns = this.activeDb.prepare(
           "DELETE FROM announcements WHERE course_id = ? AND id LIKE ?",
         );

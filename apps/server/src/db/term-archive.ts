@@ -242,7 +242,7 @@ export function pruneDroppedCourse(
     ["tasks", OWN_TASKS],
     [
       "materials",
-      `${OWNED} AND (json_extract(json,'$.sourceKind') <> 'brightspace_content' OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
+      `${OWNED} AND (json_extract(json,'$.sourceKind') NOT IN ('brightspace_content','ilias_file','course_page_file') OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
     ],
     [
       "assessments",
@@ -268,7 +268,7 @@ export function archiveFinishedLmsTerms(
   db: DatabaseSync,
   listed: readonly Course[],
   universityId: UniversityId,
-  driver: "canvas_lms" | "moodle_lms" | "blackboard_lms",
+  driver: "canvas_lms" | "moodle_lms" | "blackboard_lms" | "ilias_lms",
   syncedAt: string,
   revision: number,
 ): string | null {
@@ -279,7 +279,9 @@ export function archiveFinishedLmsTerms(
       ? `course_moodle_${universityId}_`
       : driver === "blackboard_lms"
         ? `course_bb_${universityId}_`
-        : `course_canvas_${universityId}_`;
+        : driver === "ilias_lms"
+          ? `course_ilias_${universityId}_`
+          : `course_canvas_${universityId}_`;
   const listedIds = new Set(listed.map((c) => c.id));
   const archives = new Map<string, string>();
   for (const row of db.prepare("SELECT json FROM courses").all()) {

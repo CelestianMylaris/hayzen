@@ -7,8 +7,10 @@ import {
   type MaterialId,
   type UniversityId,
 } from "@hayzen/contracts";
-import { mapWithConcurrency } from "@hayzen/core";
+import { getUniversity, lmsOrigin, mapWithConcurrency } from "@hayzen/core";
+import { isIliasFilePath } from "@hayzen/core/ilias";
 import { isNamedSyllabus } from "@hayzen/core/syllabus-draft";
+import { fetchCoursePageFile } from "../connectors/course-page-sync.js";
 import type { BrightspaceBridge, SemesterStore } from "../interfaces.js";
 import { isPdfDocument, PDF_TEXT_VERSION } from "./pdf-pages.js";
 import { extractDocumentPages, writeBlob } from "./blob-store.js";
@@ -362,33 +364,61 @@ async function runDownloadBrightspaceMaterial(
     ((mat.downloadState === "indexed" || mat.downloadState === "cached") && mat.sha256)
   )
     return mat;
-  if (mat.sourceKind !== "brightspace_content" || !mat.remoteOrgUnitId || !mat.remoteTopicId) {
+  const isIlias = mat.sourceKind === "ilias_file";
+  const isPage = mat.sourceKind === "course_page_file";
+  if (
+    (mat.sourceKind !== "brightspace_content" && !isIlias && !isPage) ||
+    !mat.remoteOrgUnitId ||
+    !mat.remoteTopicId
+  ) {
     return mat;
   }
-  if (!bridge?.fetchBinary) {
+  const lms = isPage ? "The course page" : isIlias ? "ILIAS" : "Brightspace";
+  if (!isPage && !bridge?.fetchBinary) {
     throw new HayzenRpcError(
       "Unavailable",
-      "Downloading Brightspace files requires the Hayzen Desktop app.",
+      `Downloading ${lms} files requires the Hayzen Desktop app.`,
     );
   }
 
-  if (!NUMERIC_ID_RE.test(mat.remoteOrgUnitId) || !NUMERIC_ID_RE.test(mat.remoteTopicId)) {
-    throw new HayzenRpcError("Invalid", "Material has invalid Brightspace identifiers.");
+  const iliasUrl = isIlias && mat.remoteUrl ? new URL(mat.remoteUrl) : null;
+  const iliasPath =
+    iliasUrl?.origin === lmsOrigin(getUniversity(universityId))
+      ? iliasUrl.pathname + iliasUrl.search
+      : "";
+  if (
+    !isPage &&
+    (isIlias
+      ? !isIliasFilePath(iliasPath)
+      : !NUMERIC_ID_RE.test(mat.remoteOrgUnitId) || !NUMERIC_ID_RE.test(mat.remoteTopicId))
+  ) {
+    throw new HayzenRpcError("Invalid", `Material has invalid ${lms} identifiers.`);
   }
   if (signal.aborted) {
     throw new HayzenRpcError("Unavailable", "Download cancelled.");
   }
 
   const now = new Date().toISOString();
-  const apiPath = `/d2l/api/le/1.75/${mat.remoteOrgUnitId}/content/topics/${mat.remoteTopicId}/file?stream=1`;
-  const res = await bridge.fetchBinary(universityId, apiPath, signal);
+  const apiPath = isIlias
+    ? iliasPath
+    : `/d2l/api/le/1.75/${mat.remoteOrgUnitId}/content/topics/${mat.remoteTopicId}/file?stream=1`;
+  const profile = getUniversity(universityId).lms;
+  const res = isPage
+    ? await fetchCoursePageFile(
+        mat.remoteUrl ?? "",
+        (profile?.driver === "ilias_lms" && profile.coursePages) || [],
+        MAX_IMPORT_BYTES,
+        signal,
+      )
+    : await bridge!.fetchBinary!(universityId, apiPath, signal);
+  if (!res) throw new HayzenRpcError("Invalid", "This file is not on a known course page.");
   if (signal.aborted) {
     throw new HayzenRpcError("Unavailable", "Download cancelled.");
   }
   if (res.redirectedToSso || res.status === 401) {
     throw new HayzenRpcError(
       "Unauthorized",
-      "Brightspace session expired — sign in again to download this file.",
+      `${lms} session expired — sign in again to download this file.`,
     );
   }
 
@@ -412,16 +442,23 @@ async function runDownloadBrightspaceMaterial(
     };
     return store.upsertMaterial(failed, undefined, { notify: shouldNotify() });
   }
-  if (res.status !== 200 || res.bytes.byteLength === 0) {
+  // ILIAS shows a missing or locked file as an ordinary page.
+  const isErrorPage =
+    (isIlias || isPage) &&
+    /^text\/html\b/i.test(res.contentType) &&
+    latest.mimeType !== "text/html";
+  if (res.status !== 200 || res.bytes.byteLength === 0 || isErrorPage) {
     const failed: CourseMaterial = {
       ...latest,
       downloadState: "error",
       error:
         res.status === 200
-          ? "Brightspace returned an empty file."
+          ? `${lms} returned ${isErrorPage ? "a page instead of this file" : "an empty file"}.`
           : res.status
-            ? `Brightspace returned HTTP ${res.status} while downloading.`
-            : "Could not reach Brightspace while downloading (connection reset or timed out).",
+            ? `${lms} returned HTTP ${res.status} while downloading.`
+            : isPage
+              ? "The file could not be downloaded from the course page, or it is too large."
+              : `Could not reach ${lms} while downloading (connection reset or timed out).`,
       updatedAt: now,
     };
     return store.upsertMaterial(failed, undefined, { notify: shouldNotify() });
@@ -562,7 +599,7 @@ export async function downloadBrightspaceMaterial(
 const prefetching = new Set<string>();
 
 /**
- * Sync only lists Brightspace files; this downloads the PDFs among them while the session is
+ * Sync only lists Brightspace, ILIAS and course page files; this downloads the PDFs among them while the session is
  * still live, so they open later without signing in. Files that failed before are left for a
  * manual retry, and the run stops at the first expired session. One run per data dir at a time.
  */
@@ -579,7 +616,10 @@ export async function prefetchBrightspacePdfs(
     // Demo materials point at made-up Brightspace ids.
     if ((await store.getOrigin()) !== "real") return 0;
     const listed = (await store.listMaterials()).filter(
-      (m) => m.sourceKind === "brightspace_content",
+      (m) =>
+        m.sourceKind === "brightspace_content" ||
+        m.sourceKind === "ilias_file" ||
+        m.sourceKind === "course_page_file",
     );
     const outlines = listed
       .filter((m) => m.courseId && isNamedSyllabus(m))
