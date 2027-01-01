@@ -127,6 +127,14 @@ Verified live against uOttawa uoCampus (`www.uocampus.uottawa.ca/psc/csprpr9www/
 - **Large files:** lecture slides with embedded videos reach hundreds of MB. Files listed above 20 MB become browser links.
 - **Public course pages:** `lms.coursePages` lists courses taught outside ILIAS, one entry per semester. [`packages/core/src/course-page.ts`](../../packages/core/src/course-page.ts) reads the tables by their German headings. GitHub Pages stamps every file with the deployment time, so a replaced PDF is not noticed.
 - **git.proglang.de points:** Forgejo's own pages show no points; its scripts read them from `admin.proglang.de`, which has its own session (HTTP 403 when signed out). [`packages/core/src/course-points.ts`](../../packages/core/src/course-points.ts) parses `/api/courses/<org>/students/<account>/points` and `/builds`. `/auth/login?next=` returns to a given page after single sign-on. Students push in steps, so a green build before the deadline is not a hand-in.
+- **sdp.uni-freiburg.de (`lms.sdp`):** a SvelteKit site without a documented API. [`packages/core/src/sdp.ts`](../../packages/core/src/sdp.ts) reads the data its own pages load, `/timeline/__data.json` and `/materials/__data.json`.
+  - Signed out also answers HTTP 200, with `{"type":"redirect","location":"/auth…"}`. Signing in needs a click on the login page, so a hidden window cannot renew the session.
+  - Each answer also contains the session tokens and the student's personal details. `readPageData` unpacks only the fields it is asked for.
+  - The hidden window opens `/robots.txt`, because opening a page would start the site's app.
+  - Entries without an upload (box return, competition, revised report) are recognized by their German titles. A renamed entry disappears from Hayzen.
+  - Result flags are `null` until decided, but can start as `false`, so "not passed" counts only after the date.
+  - Download links expire after an hour. Materials keep the entry's ID, and each download reads a fresh link.
+  - Its sessions are saved as meetings with the ID prefix `mtg_sdp_`, which a timetable sync leaves alone.
 
 ### Sign-in window checks
 

@@ -18,8 +18,9 @@ _The courses in this picture are invented._
 | Einführung in die Programmierung | Sheets, slides, recordings and the exam date from the public course page                                  |
 | git.proglang.de                  | Points per sheet, tutorial attendance and presentations                                                   |
 | Mechanik (Experimentalphysik 1)  | Recommended sheet dates, the mock exam and the exam                                                       |
+| System Design Projekt            | Deadlines, your group's appointments, uploads, results, supervised hours and files                        |
 
-The last three are set up for winter semester 2026/27 only. ILIAS works for every course you have joined.
+Einführung in die Programmierung, git.proglang.de and Mechanik are set up for winter semester 2026/27 only. ILIAS works for every course you have joined, and the System Design Projekt follows the semester its website shows.
 
 **Not yet:** your HISinOne timetable, exams and grades. The app also can't read points that a tutor wrote on a corrected sheet.
 
@@ -30,6 +31,7 @@ The last three are set up for winter semester 2026/27 only. ILIAS works for ever
 3. In the app, open **Settings → University** and choose **University of Freiburg**.
 4. Select **Sign in** beside **ILIAS** and sign in on the ILIAS page with your UniAccount.
 5. If you take Einführung in die Programmierung, select **Sign in** beside **git.proglang.de**.
+6. If you take the System Design Projekt, select **Sign in** beside **sdp.uni-freiburg.de**.
 
 If the official Hayzen is installed, this version replaces it. Later versions install themselves from this repository.
 
