@@ -91,6 +91,8 @@ function makeWorkingBrightspaceJsonHandler(onCall?: (path: string) => void) {
     }
     if (path.includes("/enrollments/myenrollments/")) {
       const nowYear = new Date().getFullYear();
+      const nowMonth = new Date().getMonth() + 1;
+      const termSeason = nowMonth <= 4 ? "Winter" : nowMonth <= 8 ? "Summer" : "Fall";
       return {
         status: 200,
         isJson: true,
@@ -101,14 +103,14 @@ function makeWorkingBrightspaceJsonHandler(onCall?: (path: string) => void) {
             {
               OrgUnit: {
                 Id: 100001,
-                Name: `SYNTH 1001 A Synthetic Course Fall ${nowYear}`,
+                Name: `SYNTH 1001 A Synthetic Course ${termSeason} ${nowYear}`,
                 Code: `SYNTH1001A_${nowYear}`,
               },
               Access: {
                 IsActive: true,
                 CanAccess: true,
-                StartDate: `${nowYear}-09-01T00:00:00Z`,
-                EndDate: `${nowYear}-12-20T00:00:00Z`,
+                StartDate: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+                EndDate: new Date(Date.now() + 20 * 86_400_000).toISOString(),
               },
             },
           ],
