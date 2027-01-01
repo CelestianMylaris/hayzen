@@ -222,8 +222,6 @@ export async function syncIliasLms(deps: {
     });
     check();
   }
-  // Between semesters the website still shows the last one.
-  if (sdp && isPastGermanSemester(sdp.course.term, config.timeZone, now)) sdp = null;
   if (sdp) {
     pageCourses.push(sdp.course);
     for (const material of sdp.materials) materials.set(material.id, material);
@@ -262,7 +260,7 @@ export async function syncIliasLms(deps: {
       newValue: assessment.due,
       oldDisplay: dueDisplay(prior.due),
       newDisplay: dueDisplay(assessment.due),
-      reason: `${source.kind === "course_page" ? "The course page" : "ILIAS"} published a new due date.`,
+      reason: `${source.kind === "course_page" ? "The course website" : "ILIAS"} published a new due date.`,
       proposedBy: "ilias_sync",
       sourceIds: [source.id],
     });

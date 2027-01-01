@@ -132,8 +132,9 @@ Verified live against uOttawa uoCampus (`www.uocampus.uottawa.ca/psc/csprpr9www/
   - Each answer also contains the session tokens and the student's personal details. `readPageData` unpacks only the fields it is asked for.
   - The hidden window opens `/robots.txt`, because opening a page would start the site's app.
   - Entries without an upload (box return, competition, revised report) are recognized by their German titles. A renamed entry disappears from Hayzen.
-  - Result flags are `null` until decided, but can start as `false`, so "not passed" counts only after the date.
+  - Result flags are `null` until decided, but can start as `false`, so "not passed" counts only once the entry is over for every group.
   - Download links expire after an hour. Materials keep the entry's ID, and each download reads a fresh link.
+  - The site lists every supervised session on its own. They are joined into weekly runs, and finished runs are dropped.
   - Its sessions are saved as meetings with the ID prefix `mtg_sdp_`, which a timetable sync leaves alone.
 
 ### Sign-in window checks

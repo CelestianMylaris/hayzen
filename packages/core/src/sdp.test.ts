@@ -44,6 +44,7 @@ const item = (n: number, title: string, date: string, time: string, more: object
   details: "<p>Ein <strong>Satz</strong>.</p>",
   ...more,
 });
+const hours = { startTime: "16:00", endTime: "18:00", location: "Keller" };
 const profile = {
   semester_name: "Wintersemester 2026/27",
   matriculation_number: 1234567,
@@ -118,7 +119,28 @@ it("lists deadlines at the time of the student's own group, with what is already
   expect(work[4]!.quote).toContain("Pitch: 12.02.2027, 11:30 Uhr");
   expect(work[2]!.quote).toContain("Ein Satz");
   expect(sessions).toEqual([
-    { id: uuid(9), date: "2027-01-12", startTime: "16:00", endTime: "18:00", location: "Keller" },
+    { ...hours, id: uuid(9), firstDate: "2027-01-12", lastDate: "2027-01-12" },
+  ]);
+});
+
+it("joins weekly sessions and splits them at a break", () => {
+  const session = (n: number, date: string) =>
+    item(n, "Betreuung", date, "16:00", {
+      kind: "betreuung",
+      end_time: "18:00:00",
+      location: "Keller",
+    });
+  const timelineItems = [
+    session(1, "2026-12-01"),
+    session(2, "2026-12-03"),
+    session(3, "2026-12-08"),
+    session(4, "2027-01-12"),
+    session(5, "2027-01-19"),
+  ];
+  expect(read({ timelineItems }).sessions).toEqual([
+    { ...hours, id: uuid(1), firstDate: "2026-12-01", lastDate: "2026-12-08" },
+    { ...hours, id: uuid(2), firstDate: "2026-12-03", lastDate: "2026-12-03" },
+    { ...hours, id: uuid(4), firstDate: "2027-01-12", lastDate: "2027-01-19" },
   ]);
 });
 
@@ -137,10 +159,11 @@ it("gives a result only when the site shows one", () => {
   expect(stateOf("Abgabe Zwischenbericht", hidden, { ...uploads, report: false }, later)).toBe(
     "submitted",
   );
-  // A flag that starts as false is not a failed milestone before its date.
-  const early = new Date("2026-12-01T10:00:00Z");
+  // After the own appointment, but while other groups still have theirs.
+  const early = new Date("2026-12-10T10:00:00Z");
   const open = { milestone_robot: false, groups_uploads: {} };
   expect(stateOf("Meilenstein", {}, open, early)).toBe("upcoming");
+  expect(stateOf("Meilenstein", {}, open)).toBe("failed");
 });
 
 it("asks for the revised report only after the first one failed", () => {

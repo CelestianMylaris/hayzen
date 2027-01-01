@@ -279,6 +279,12 @@ describe("classes", () => {
     expect(run(sem, "2026-10-15T13:57:00Z", EMPTY_NOTIFICATION_LEDGER, prefs).notices).toEqual([]); // Thursday
     expect(run(sem, "2026-12-16T14:57:00Z", EMPTY_NOTIFICATION_LEDGER, prefs).notices).toEqual([]); // after the term
   });
+
+  it("leaves out the optional hours of the System Design Projekt", () => {
+    const sem = semester({ meetings: [{ ...lecture, id: "mtg_sdp_x" as MeetingId }] });
+    const prefs = { ...PREFS, classes: true };
+    expect(run(sem, "2026-10-14T13:57:00Z", EMPTY_NOTIFICATION_LEDGER, prefs).notices).toEqual([]);
+  });
 });
 
 describe("grades and feedback after a sync", () => {

@@ -1,4 +1,5 @@
 import type { ClassMeeting, TranscriptCourse, UniversityId, Weekday } from "@hayzen/contracts";
+import { isOptionalMeeting } from "./day.js";
 import { getUniversity, type UniversityProfile } from "./universities.js";
 
 /**
@@ -279,7 +280,7 @@ export function findFreeStudySlots(
 
   for (const day of targetDays) {
     const busy = meetings
-      .filter((m) => m.day === day)
+      .filter((m) => m.day === day && !isOptionalMeeting(m))
       .flatMap((m): Array<readonly [number, number]> => {
         const rawStart = toMinutes(m.startTime);
         const rawEnd = toMinutes(m.endTime);

@@ -1,6 +1,7 @@
 import {
   examCourse,
   classifyUrgency,
+  isOptionalMeeting,
   isPastWork,
   dueSortKeyMs,
   evaluateCourseGrades,
@@ -298,7 +299,7 @@ function LiveCourses() {
           .filter((e) => e.date >= today && examCourse(semester, e)?.id === course.id)
           .sort((a, b) => a.date.localeCompare(b.date))[0];
         const meetings = semester.meetings
-          .filter((m) => m.courseId === course.id)
+          .filter((m) => m.courseId === course.id && !isOptionalMeeting(m))
           .sort(
             (a, b) =>
               WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day) ||

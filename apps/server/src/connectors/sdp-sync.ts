@@ -14,6 +14,7 @@ import type {
   Weekday,
 } from "@hayzen/contracts";
 import { parseDueAt, transitionConnection } from "@hayzen/core";
+import { isPastGermanSemester } from "@hayzen/core/ilias";
 import {
   parseSdpMaterials,
   parseSdpTimeline,
@@ -85,23 +86,25 @@ export async function syncSdp(deps: {
     return fail("needs_reauth", `Sign in to ${site.name} to refresh your project.`);
   if (answer.kind === "unreadable")
     return fail("error", `${site.name} did not answer. Your saved project data was kept.`);
-  const enrolled = answer.kind === "ok";
-  const materials = enrolled ? parseSdpMaterials(await read(sdpMaterialsPath), site) : [];
+  const timeline = answer.kind === "ok" ? answer.timeline : null;
+  // Between semesters the website still shows the last one.
+  const isCurrent = timeline !== null && !isPastGermanSemester(timeline.term, timeZone, now);
+  const materials = isCurrent ? parseSdpMaterials(await read(sdpMaterialsPath), site) : [];
   if (signal?.aborted) return null;
   const connected = transitionConnection(previous, "sdp_portal", universityId, {
     kind: "connected",
     syncedAt: at,
-    courseCount: enrolled ? 1 : 0,
+    courseCount: isCurrent ? 1 : 0,
   })!;
-  const notice = !enrolled
+  const notice = !timeline
     ? `${site.name} does not list you as a participant this semester.`
-    : materials === null
-      ? "The materials could not be read, so new files may be missing."
-      : null;
+    : !isCurrent
+      ? `${site.name} still shows ${timeline.term}.`
+      : materials === null
+        ? "The materials could not be read, so new files may be missing."
+        : null;
   await store.saveConnection(notice ? { ...connected, notice } : connected);
-  return enrolled
-    ? toResult(answer.timeline, materials ?? [], site, universityId, timeZone, at)
-    : null;
+  return isCurrent ? toResult(timeline, materials ?? [], site, universityId, timeZone, at) : null;
 }
 
 function toResult(
@@ -146,19 +149,22 @@ function toResult(
       createdAt: observedAt,
       updatedAt: item.modifiedAt ?? observedAt,
     })),
-    meetings: timeline.sessions.map((session) => ({
-      id: `mtg_sdp_${universityId}_${session.id}` as MeetingId,
-      courseId,
-      courseCode: course.code,
-      section: "Betreuung",
-      kind: "OfficeHours",
-      day: WEEKDAYS[new Date(`${session.date}T00:00:00Z`).getUTCDay()]!,
-      startTime: session.startTime,
-      endTime: session.endTime,
-      ...(session.location ? { location: session.location } : {}),
-      startDate: session.date,
-      endDate: session.date,
-    })),
+    // A finished run would stay in the weekly timetable of the course.
+    meetings: timeline.sessions
+      .filter((session) => session.lastDate >= observedAt.slice(0, 10))
+      .map((session) => ({
+        id: `mtg_sdp_${universityId}_${session.id}` as MeetingId,
+        courseId,
+        courseCode: course.code,
+        section: "Betreuung",
+        kind: "OfficeHours",
+        day: WEEKDAYS[new Date(`${session.firstDate}T00:00:00Z`).getUTCDay()]!,
+        startTime: session.startTime,
+        endTime: session.endTime,
+        ...(session.location ? { location: session.location } : {}),
+        startDate: session.firstDate,
+        endDate: session.lastDate,
+      })),
   };
 }
 

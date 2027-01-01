@@ -122,10 +122,11 @@ export interface SdpWorkItem {
   readonly page: "/group" | "/timeline";
 }
 
-/** Optional supervised hours at the test track. */
+/** Optional supervised hours at the test track, every week from the first date to the last. */
 export interface SdpSession {
   readonly id: string;
-  readonly date: string;
+  readonly firstDate: string;
+  readonly lastDate: string;
   readonly startTime: string;
   readonly endTime: string;
   readonly location: string;
@@ -171,6 +172,26 @@ const TITLE_RULES: ReadonlyArray<readonly [RegExp, WorkRule]> = [
   [/^Wettbewerb/i, { results: ["contest_attendance", "contest_robot"] }],
   [/^Abgabe\b.*überarbeitet/i, { onlyIfReportFailed: true }],
 ];
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The site lists every date on its own. A week without a session starts a new run. */
+function weeklyRuns(dates: readonly SdpSession[]): SdpSession[] {
+  const runs: SdpSession[] = [];
+  for (const next of dates.toSorted((a, b) => a.firstDate.localeCompare(b.firstDate))) {
+    const at = runs.findIndex(
+      (run) =>
+        addDays(run.lastDate, 7) === next.firstDate &&
+        run.startTime === next.startTime &&
+        run.endTime === next.endTime &&
+        run.location === next.location,
+    );
+    if (at < 0) runs.push(next);
+    else runs[at] = { ...runs[at]!, lastDate: next.lastDate };
+  }
+  return runs;
+}
 
 /** Uploads carry their time in the name: "…_2026-12-08T16-54-35-459Z.zip". */
 function uploadTime(key: string): string | null {
@@ -223,7 +244,8 @@ export function parseSdpTimeline(body: string, tz: string, now: Date): SdpTimeli
     const endTime = clock(item.end_time);
     const location = text(item.location).slice(0, 180);
     if (item.kind === "betreuung") {
-      if (startTime && endTime) sessions.push({ id, date, startTime, endTime, location });
+      if (startTime && endTime)
+        sessions.push({ id, firstDate: date, lastDate: date, startTime, endTime, location });
       continue;
     }
 
@@ -242,7 +264,9 @@ export function parseSdpTimeline(body: string, tz: string, now: Date): SdpTimeli
     const day = (upload && isoDate(item.end_date)) || date;
     const time = (upload && endTime) || startTime;
     const due = own ?? start ?? (time && item.date_approximate !== true ? at(day, time) : day);
-    const isOver = Date.parse(due.length === 10 ? at(due, "23:59") : due) < now.getTime();
+    // Results are entered by hand, so a false one counts only once the whole entry is over, for every group.
+    const lastDay = isoDate(item.end_date) ?? date;
+    const isOver = Date.parse(at(lastDay, endTime ?? "23:59")) < now.getTime();
 
     const results = (rule?.results ?? []).map(result);
     const key = upload && typeof uploads[upload] === "string" ? uploads[upload] : null;
@@ -283,7 +307,7 @@ export function parseSdpTimeline(body: string, tz: string, now: Date): SdpTimeli
       page: upload ? "/group" : "/timeline",
     });
   }
-  return { kind: "ok", timeline: { term, work, sessions } };
+  return { kind: "ok", timeline: { term, work, sessions: weeklyRuns(sessions) } };
 }
 
 export interface SdpMaterial {

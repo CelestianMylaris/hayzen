@@ -14,6 +14,7 @@ import {
   classifyMaterialCategory,
   classifyUrgency,
   isOpenGradeItem,
+  isOptionalMeeting,
   isPastWork,
   dueSortKeyMs,
   evaluateCourseGrades,
@@ -1574,7 +1575,8 @@ function CourseDetail({ courseId }: { readonly courseId: string }) {
     .sort(
       (a, b) =>
         WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day) ||
-        a.startTime.localeCompare(b.startTime),
+        a.startTime.localeCompare(b.startTime) ||
+        (a.startDate ?? "").localeCompare(b.startDate ?? ""),
     );
   const nextClass = meetings.length > 0 ? findNextClass({ ...semester, meetings }, now, tz) : null;
   const nextClassLabel = !nextClass
@@ -1833,9 +1835,20 @@ function CourseDetail({ courseId }: { readonly courseId: string }) {
                         <span className="chip bg-surface-2 font-mono text-fg-muted">
                           {MEETING_KIND_SHORT[m.kind]}
                         </span>
-                        {m.section && <span className="text-fg-subtle">Sec {m.section}</span>}
+                        {m.section && (
+                          <span className="text-fg-subtle">
+                            {isOptionalMeeting(m) ? "Optional" : `Sec ${m.section}`}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap gap-x-2.5 text-fg-subtle">
+                        {isOptionalMeeting(m) && m.startDate && m.endDate && (
+                          <span className="nums">
+                            {[...new Set([m.startDate, m.endDate])]
+                              .map((date) => formatDay(date, { month: "short", day: "numeric" }))
+                              .join(" – ")}
+                          </span>
+                        )}
                         {m.location && (
                           <span className="inline-flex items-center gap-1">
                             <MapPin size={11} /> {m.location}

@@ -184,6 +184,8 @@ const COURSE_ROWS: ReadonlyArray<readonly [table: string, where: string]> = [
   ["note_folders", OWNED],
   ["materials", OWNED],
   ["announcements", OWNED],
+  // Timetable meetings are replaced by the next timetable; these have none.
+  ["meetings", `${OWNED} AND id GLOB 'mtg_sdp_*'`],
   ["sources", OWNED],
   ["assessments", OWNED],
   ["courses", "id = $course"],

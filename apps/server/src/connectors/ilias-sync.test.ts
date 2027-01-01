@@ -358,7 +358,7 @@ it("adds a course from its public page and keeps it when the page is down", asyn
     publicFiles.set(pageUrl, sheetPage("Di 12.01.27 10:00", "16.02.2027"));
     expect((await svc.syncNow(id)).changesProposed).toBe(1);
     expect((await store.getSemester()).changes[0]).toMatchObject({
-      reason: "The course page published a new due date.",
+      reason: "The course website published a new due date.",
     });
     expect((await read()).get("Blatt10")!.state).toBe("submitted");
 
@@ -525,7 +525,7 @@ it("adds points and attendance after signing in to the course site, and keeps th
 });
 
 it("adds the System Design Projekt after signing in, and keeps it when signed out", async () => {
-  const { bridge, dataDir, store } = setup();
+  const { pages, bridge, dataDir, store } = setup();
   const site = sdpSite(getUniversity(id))!;
   const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
   const pageData = (page: object) => {
@@ -674,6 +674,19 @@ it("adds the System Design Projekt after signing in, and keeps it when signed ou
       displayedGrade: "Passed",
       score: null,
     });
+
+    // The next semester: the website still shows the old one, and the finished course moves to the archive.
+    vi.setSystemTime(new Date("2027-05-10T10:00:00Z"));
+    pages[iliasMembershipsPath] =
+      `<div id="block_dash_mem_0"><h3>Fakultät</h3>${link("crs", 1, "Algebra 2 SoSe 2027")}</div>`;
+    await svc.syncNow(id);
+    const next = await read();
+    expect(next.course).toBeUndefined();
+    expect(next.connection).toMatchObject({
+      state: "connected",
+      notice: "sdp.uni-freiburg.de still shows WiSe 2026/27.",
+    });
+    expect(next.meetings.map((m) => m.id)).toEqual(["mtg_other"]);
   } finally {
     await store.close();
   }
