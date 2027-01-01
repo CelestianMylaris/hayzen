@@ -22,6 +22,8 @@ const pageUrl = "https://proglang.github.io/teaching/26ws/eidp.html";
 const exam = "<p>Die Klausur findet am 15.02.2027 am Computer statt.</p>";
 const publicFiles = new Map<string, string>();
 beforeEach(() => {
+  // The pages below are from winter semester 2026/27, and finished semesters are left out.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T10:00:00Z") });
   publicFiles.clear();
   publicFiles.set(pageUrl, exam);
   vi.stubGlobal("fetch", async (url: string) => {
@@ -30,6 +32,7 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   await cleanupTempDirs();
 });
@@ -189,7 +192,7 @@ it("imports deadlines, keeps a manual hand-in, and asks before moving a deadline
 });
 
 it("archives a finished semester once ILIAS lists only the next one", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-04-10T10:00:00Z") });
+  vi.setSystemTime(new Date("2027-04-10T10:00:00Z"));
   const { pages, bridge, store } = setup();
   const list = (...titles: string[]) =>
     `<div id="block_dash_mem_0"><h3>Fakultät</h3>${titles.map((t, i) => link("crs", 90 + i, t)).join("")}</div>`;
@@ -205,7 +208,6 @@ it("archives a finished semester once ILIAS lists only the next one", async () =
     expect(semester.courses.map((c) => c.code)).toEqual(["Analysis"]);
     expect(semester.termLabel).toBe("SoSe 2027");
   } finally {
-    vi.useRealTimers();
     await store.close();
   }
 });
@@ -284,7 +286,6 @@ it("adds the corrected sheets of finished assignments and downloads them", async
 });
 
 it("adds dates from a course's own schedule, for its members and that semester only", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T10:00:00Z") });
   const { pages, bridge, store } = setup();
   const [schedule] = (getUniversity(id).lms as IliasDriverConfig).courseSchedules!;
   const read = async () =>
@@ -321,7 +322,6 @@ it("adds dates from a course's own schedule, for its members and that semester o
     );
     expect(observed.every((s) => s.observedAt < "2027-10")).toBe(true);
   } finally {
-    vi.useRealTimers();
     await store.close();
   }
 });
@@ -383,7 +383,6 @@ it("adds a course from its public page and keeps it when the page is down", asyn
 });
 
 it("adds points and attendance after signing in to the course site, and keeps them when signed out", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T10:00:00Z") });
   const { bridge, store } = setup();
   const site = coursePointsSite(getUniversity(id))!;
   const exercise = (n: string, end: string, points: number | null, attended: boolean) => ({
@@ -520,7 +519,6 @@ it("adds points and attendance after signing in to the course site, and keeps th
     await svc.syncNow(id);
     expect((await read()).sheets.Blatt08).toMatchObject({ state: "submitted", score: null });
   } finally {
-    vi.useRealTimers();
     await store.close();
   }
 });
