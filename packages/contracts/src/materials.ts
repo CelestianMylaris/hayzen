@@ -24,6 +24,7 @@ export const MaterialSourceKindSchema = z.enum([
   "brightspace_content",
   "ilias_file",
   "course_page_file",
+  "sdp_file",
   "local_import",
   "lecture_note",
   "audio",

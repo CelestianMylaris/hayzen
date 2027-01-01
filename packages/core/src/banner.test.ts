@@ -1,3 +1,4 @@
+import type { MeetingId } from "@hayzen/contracts";
 import { describe, expect, it } from "vitest";
 import {
   inspectBannerPageStructure,
@@ -145,6 +146,10 @@ describe("Banner SSB & Carleton parsers", () => {
       { day: "Mon", startTime: "08:30", endTime: "09:45", durationMinutes: 75 },
       { day: "Mon", startTime: "11:45", endTime: "17:00", durationMinutes: 315 },
     ]);
+    // Optional project hours do not take study time away.
+    const optional = meetings.map((m) => ({ ...m, id: "mtg_sdp_x" as MeetingId }));
+    const day = { days: ["Mon"], dayStart: "08:30", dayEnd: "17:00" } as const;
+    expect(findFreeStudySlots(optional, day)).toMatchObject([{ durationMinutes: 510 }]);
   });
 
   it("handles empty Banner holds and uAchieve audit requirements", () => {

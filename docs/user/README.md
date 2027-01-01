@@ -63,6 +63,7 @@ To connect later, or to sign in again:
    - **Mechanik (Experimentalphysik 1)** — recommended dates for the exercise sheets, the mandatory mock exam and the exam, from the lecturers' information sheet for WiSe 2026/27. Sheets are not handed in, so mark them submitted when you're done
    - **Einführung in die Programmierung** — sheets with deadlines, slides, recordings and the exam date, from its [public course page](https://proglang.github.io/teaching/26ws/eidp.html).
    - **git.proglang.de** — click **Sign in** on its row in Settings → University for your points per sheet, tutorial attendance, presentations and later deadlines. A sheet counts as handed in once its deadline has passed and its last automatic check succeeded
+   - **System Design Projekt** — click **Sign in** on the **sdp.uni-freiburg.de** row in Settings → University. You get the hand-ins and whether your group has uploaded them, milestone and report results, your group's own milestone and competition times, the supervised hours at the test track (in the calendar as office hours), and the files and links for your robot model. ZIP files and templates open on the website. The date for revised reports appears only if your report did not pass. Code examples and texts on the materials page do not sync
 
    If you handed a sheet in on paper or a partner uploaded it, mark it submitted yourself. Your HISinOne timetable, exams and grades do not sync yet.
 

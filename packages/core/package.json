@@ -10,6 +10,7 @@
     "./ilias": "./src/ilias.ts",
     "./course-page": "./src/course-page.ts",
     "./course-points": "./src/course-points.ts",
+    "./sdp": "./src/sdp.ts",
     "./canvas": "./src/canvas.ts",
     "./blackboard": "./src/blackboard.ts",
     "./practice": "./src/practice.ts",

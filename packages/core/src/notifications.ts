@@ -1,3 +1,4 @@
+import { isOptionalMeeting } from "./day.js";
 import type {
   Assessment,
   ClassMeeting,
@@ -115,8 +116,8 @@ export function needsDeadlineReminder(a: Assessment): a is Assessment & { due: D
   return a.state === "upcoming" || a.state === "missing";
 }
 
-function meetingOccursOn(m: ClassMeeting, date: IsoDate, weekday: string): boolean {
-  if (m.day !== weekday) return false;
+function classOccursOn(m: ClassMeeting, date: IsoDate, weekday: string): boolean {
+  if (m.day !== weekday || isOptionalMeeting(m)) return false;
   if (m.startDate && date < m.startDate) return false;
   if (m.endDate && date > m.endDate) return false;
   return true;
@@ -324,7 +325,7 @@ export function planNotifications(input: PlanNotificationsInput): PlanNotificati
     // ── Classes ──
     if (prefs.classes) {
       for (const m of semester.meetings) {
-        if (!meetingOccursOn(m, today, local.weekday)) continue;
+        if (!classOccursOn(m, today, local.weekday)) continue;
         const until = clockToMinutes(m.startTime) - nowMin;
         if (until <= 0 || until > prefs.classLeadMin) continue;
         const key = `class:${m.id}:${today}`;
@@ -410,7 +411,7 @@ export function planNotifications(input: PlanNotificationsInput): PlanNotificati
           semester.tasks.filter((t) => !t.done && t.due && dueCalendarDate(t.due) === today).length;
         const exams = (semester.exams ?? []).filter((e) => e.date === today).length;
         const classes = semester.meetings.filter((m) =>
-          meetingOccursOn(m, today, local.weekday),
+          classOccursOn(m, today, local.weekday),
         ).length;
         const parts = [
           due ? `${due} due` : null,

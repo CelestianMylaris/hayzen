@@ -6,6 +6,7 @@ import type {
 } from "@hayzen/contracts";
 import { getUniversity, listUniversitySummaries, lmsName } from "@hayzen/core";
 import { coursePointsSite } from "@hayzen/core/course-points";
+import { sdpSite } from "@hayzen/core/sdp";
 import {
   AlertCircle,
   Check,
@@ -263,6 +264,7 @@ export function ConnectSheet() {
     uachieve_audit: summary?.capabilities.degreeAudit ?? false,
     western_exams: Boolean(profile.examPortalUrl),
     course_points: coursePointsSite(profile) !== undefined,
+    sdp_portal: sdpSite(profile) !== undefined,
   };
 
   const connFor = (p: ConnectionProvider): Connection | undefined =>
@@ -436,7 +438,9 @@ export function ConnectSheet() {
             aria-live="polite"
           >
             {PROVIDER_ORDER.filter(
-              (p) => (p !== "western_exams" && p !== "course_points") || supported[p],
+              (p) =>
+                (p !== "western_exams" && p !== "course_points" && p !== "sdp_portal") ||
+                supported[p],
             ).map((p) => (
               <PlatformRow
                 key={p}

@@ -11,6 +11,7 @@ import {
   isIliasPagePath,
 } from "@hayzen/core/ilias";
 import { coursePointsSignInUrl, coursePointsSite } from "@hayzen/core/course-points";
+import { sdpMaterialsPath, sdpSite, sdpTimelinePath } from "@hayzen/core/sdp";
 import { createBrightspaceService } from "../brightspace/sync.js";
 import type { BrightspaceBridge } from "../interfaces.js";
 import { downloadBrightspaceMaterial, prefetchBrightspacePdfs } from "../materials/service.js";
@@ -357,7 +358,7 @@ it("adds a course from its public page and keeps it when the page is down", asyn
     publicFiles.set(pageUrl, sheetPage("Di 12.01.27 10:00", "16.02.2027"));
     expect((await svc.syncNow(id)).changesProposed).toBe(1);
     expect((await store.getSemester()).changes[0]).toMatchObject({
-      reason: "The course page published a new due date.",
+      reason: "The course website published a new due date.",
     });
     expect((await read()).get("Blatt10")!.state).toBe("submitted");
 
@@ -518,6 +519,174 @@ it("adds points and attendance after signing in to the course site, and keeps th
     record.exercises[0]!.points = null;
     await svc.syncNow(id);
     expect((await read()).sheets.Blatt08).toMatchObject({ state: "submitted", score: null });
+  } finally {
+    await store.close();
+  }
+});
+
+it("adds the System Design Projekt after signing in, and keeps it when signed out", async () => {
+  const { pages, bridge, dataDir, store } = setup();
+  const site = sdpSite(getUniversity(id))!;
+  const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const pageData = (page: object) => {
+    const flat: unknown[] = [];
+    const add = (value: unknown): number => {
+      const at = flat.push(null) - 1;
+      flat[at] = Array.isArray(value)
+        ? value.map(add)
+        : typeof value === "object" && value !== null
+          ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, add(v)]))
+          : value;
+      return at;
+    };
+    add(page);
+    return JSON.stringify({ type: "data", nodes: [null, { type: "data", data: flat }] });
+  };
+  const profile = {
+    semester_name: "Wintersemester 2026/27",
+    full_name: "Private Person",
+    robot_model: "NXT",
+    report: null as boolean | null,
+    groups_uploads: {} as Record<string, string>,
+    appointments: [],
+  };
+  const item = { kind: "timeline", time: "22:00:00", location: "online" };
+  const session = { ...item, kind: "betreuung", title: "Betreuung", location: "Keller" };
+  const timelineItems = [
+    { ...item, id: uuid(1), title: "Zwischenbericht", date: "2027-01-08", upload_path: "report" },
+    { ...session, id: uuid(2), date: "2027-01-12", time: "16:00:00", end_time: "18:00:00" },
+    { ...session, id: uuid(3), date: "2027-01-14", time: "16:00:00", end_time: "18:00:00" },
+  ];
+  const fileUrl = `${site.filesOrigin}/storage/v1/object/sign/materials/a.pdf?token=short-lived`;
+  const answers: Record<string, () => object> = {
+    [sdpTimelinePath]: () => ({
+      session: { access_token: "secret-token" },
+      timelineItems,
+      my_current_profile: profile,
+      competitionStart: null,
+      excludedUploads: {},
+      webpage_control: [],
+    }),
+    [sdpMaterialsPath]: () => ({
+      sections: [{ id: "s", title: "Übungen" }],
+      entries: [
+        { id: uuid(4), section_id: "s", kind: "file", file_path: "a.pdf", file_name: "a.pdf" },
+      ],
+      signedUrls: { "a.pdf": fileUrl },
+      my_current_profile: profile,
+    }),
+  };
+  let signedIn = false;
+  const portal = vi.fn<NonNullable<BrightspaceBridge["fetchPortalPage"]>>(async (_, opts) => {
+    expect(opts.expectedOrigin).toBe(site.origin);
+    expect(opts.method ?? "GET").toBe("GET");
+    return {
+      status: 200,
+      html: signedIn
+        ? pageData(answers[opts.path]!())
+        : JSON.stringify({ type: "redirect", location: "/auth?next=%2Ftimeline" }),
+      finalUrl: site.origin + opts.path,
+      redirectedToSso: false,
+    };
+  });
+  const desktop = { ...bridge, fetchPortalPage: portal };
+  const read = async () => {
+    const semester = await store.getSemester();
+    const course = semester.courses.find((c) => c.code === "SDP");
+    return {
+      course,
+      meetings: semester.meetings,
+      report: semester.assessments.find((a) => a.title === "Zwischenbericht"),
+      connection: semester.connections.find((c) => c.provider === "sdp_portal"),
+    };
+  };
+  try {
+    await store.updateSettings({ universityId: id });
+    const svc = createBrightspaceService({ store, bridge: desktop });
+    await svc.syncNow(id);
+    expect(portal).not.toHaveBeenCalled();
+    expect((await svc.connect(id, "sdp_portal")).state).toBe("needs_reauth");
+    expect((await read()).course).toBeUndefined();
+
+    signedIn = true;
+    expect((await svc.connect(id, "sdp_portal")).state).toBe("connected");
+    await svc.syncNow(id);
+    const first = await read();
+    expect(first.course).toMatchObject({ name: "System Design Projekt", term: "WiSe 2026/27" });
+    expect(first.report).toMatchObject({
+      due: { instant: "2027-01-08T21:00:00.000Z" },
+      state: "upcoming",
+      submissionTracked: true,
+      url: `${site.origin}/group`,
+    });
+    expect(first.meetings.map((m) => [m.day, m.startDate, m.startTime, m.location])).toEqual([
+      ["Tue", "2027-01-12", "16:00", "Keller"],
+      ["Thu", "2027-01-14", "16:00", "Keller"],
+    ]);
+    const saved = JSON.stringify([await store.getSemester(), await store.listMaterials()]);
+    expect(saved).not.toMatch(/secret-token|short-lived|Private Person/);
+
+    publicFiles.set(fileUrl, "Ablaufdiagramm");
+    const material = (await store.listMaterials()).find((m) => m.sourceKind === "sdp_file")!;
+    const download = () => downloadBrightspaceMaterial(dataDir, store, desktop, id, material.id);
+    signedIn = false;
+    await expect(download()).rejects.toMatchObject({ code: "Unauthorized" });
+    signedIn = true;
+    expect(await download()).toMatchObject({ byteSize: "Ablaufdiagramm".length });
+
+    // A timetable import leaves these sessions alone, and a cancelled one goes away.
+    await store.applySisSync({
+      universityId: id,
+      meetings: [{ ...first.meetings[0]!, id: "mtg_other" as never }],
+      exams: [],
+      transcript: [],
+      holds: [],
+      sources: [],
+      syncedAt: new Date().toISOString(),
+    });
+    expect((await read()).meetings).toHaveLength(3);
+    timelineItems.pop();
+    profile.groups_uploads.report = "ws/report/1_2027-01-02T09-00-00-000Z.pdf";
+    await svc.syncNow(id);
+    expect((await read()).meetings.map((m) => m.startDate)).toEqual(["2027-01-12", "2027-01-12"]);
+    expect((await read()).report).toMatchObject({
+      state: "submitted",
+      submittedAt: "2027-01-02T09:00:00.000Z",
+    });
+
+    signedIn = false;
+    await svc.syncNow(id);
+    const signedOut = await read();
+    expect(signedOut.connection).toMatchObject({
+      state: "needs_reauth",
+      error: "Sign in to sdp.uni-freiburg.de to refresh your project.",
+    });
+    expect((await store.getConnection()).state).toBe("connected");
+    expect(signedOut.report?.state).toBe("submitted");
+    expect(signedOut.meetings).toHaveLength(2);
+
+    signedIn = true;
+    profile.report = true;
+    vi.setSystemTime(new Date("2027-01-20T10:00:00Z"));
+    await svc.syncNow(id);
+    expect((await read()).report).toMatchObject({
+      state: "graded",
+      displayedGrade: "Passed",
+      score: null,
+    });
+
+    // The next semester: the website still shows the old one, and the finished course moves to the archive.
+    vi.setSystemTime(new Date("2027-05-10T10:00:00Z"));
+    pages[iliasMembershipsPath] =
+      `<div id="block_dash_mem_0"><h3>Fakultät</h3>${link("crs", 1, "Algebra 2 SoSe 2027")}</div>`;
+    await svc.syncNow(id);
+    const next = await read();
+    expect(next.course).toBeUndefined();
+    expect(next.connection).toMatchObject({
+      state: "connected",
+      notice: "sdp.uni-freiburg.de still shows WiSe 2026/27.",
+    });
+    expect(next.meetings.map((m) => m.id)).toEqual(["mtg_other"]);
   } finally {
     await store.close();
   }

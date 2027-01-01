@@ -23,7 +23,7 @@ const MAX_PAGE_BYTES = 4 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
 
 /** Reads a public address without cookies or redirects. Status 0 means it could not be reached, or was too large. */
-async function fetchPublic(url: string, maxBytes: number, signal?: AbortSignal) {
+export async function fetchPublic(url: string, maxBytes: number, signal?: AbortSignal) {
   const failed = { status: 0, bytes: Buffer.alloc(0), contentType: "" };
   try {
     const timeout = AbortSignal.timeout(TIMEOUT_MS);

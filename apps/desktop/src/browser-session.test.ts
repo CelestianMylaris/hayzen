@@ -514,6 +514,28 @@ describe("Course site sign-in", () => {
   });
 });
 
+describe("SDP sign-in", () => {
+  it("stays open on the login page and closes once the timeline opens", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const signIn = bridge.openSignInWindow("freiburg", "sdp_portal");
+    const win = await vi.waitFor(() => {
+      expect(createdWindows[0]?.loadURL).toHaveBeenCalled();
+      return createdWindows[0]!;
+    });
+    const home = "https://sdp.uni-freiburg.de/timeline";
+    expect(win.loadURL).toHaveBeenCalledWith(home);
+    win.webContents.url = "https://sdp.uni-freiburg.de/auth?next=%2Ftimeline";
+    win.webContents.emit("did-navigate", {}, win.webContents.url);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(win.isDestroyed()).toBe(false);
+
+    win.webContents.url = home;
+    win.webContents.emit("did-navigate", {}, home);
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+    await signIn;
+  });
+});
+
 describe("Western Exam Schedule sign-in", () => {
   it("verifies the schedule after a One Experience landing page instead of waiting for an exact URL", async () => {
     const bridge = createElectronBrightspaceBridge(() => null);

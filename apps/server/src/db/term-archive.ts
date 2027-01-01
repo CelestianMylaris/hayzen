@@ -184,6 +184,8 @@ const COURSE_ROWS: ReadonlyArray<readonly [table: string, where: string]> = [
   ["note_folders", OWNED],
   ["materials", OWNED],
   ["announcements", OWNED],
+  // Timetable meetings are replaced by the next timetable; these have none.
+  ["meetings", `${OWNED} AND id GLOB 'mtg_sdp_*'`],
   ["sources", OWNED],
   ["assessments", OWNED],
   ["courses", "id = $course"],
@@ -242,7 +244,7 @@ export function pruneDroppedCourse(
     ["tasks", OWN_TASKS],
     [
       "materials",
-      `${OWNED} AND (json_extract(json,'$.sourceKind') NOT IN ('brightspace_content','ilias_file','course_page_file') OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
+      `${OWNED} AND (json_extract(json,'$.sourceKind') NOT IN ('brightspace_content','ilias_file','course_page_file','sdp_file') OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
     ],
     [
       "assessments",

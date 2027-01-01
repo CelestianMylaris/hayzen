@@ -259,6 +259,8 @@ export interface SemesterStore {
     announcementCourseIds?: ReadonlyArray<CourseId> | undefined;
     sources: ReadonlyArray<Source>;
     materials?: ReadonlyArray<CourseMaterial> | undefined;
+    /** Sessions of the SDP website. They replace its earlier ones; left out, those stay. */
+    sdpMeetings?: ReadonlyArray<ClassMeeting> | undefined;
     proposedChanges: ReadonlyArray<ProposeChangeInput>;
     retiredAssessments?: ReadonlyArray<RetiredAssessment> | undefined;
     syncedAt: string;

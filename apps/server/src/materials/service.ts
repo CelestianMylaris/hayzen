@@ -9,8 +9,10 @@ import {
 } from "@hayzen/contracts";
 import { getUniversity, lmsOrigin, mapWithConcurrency } from "@hayzen/core";
 import { isIliasFilePath } from "@hayzen/core/ilias";
+import { sdpSite } from "@hayzen/core/sdp";
 import { isNamedSyllabus } from "@hayzen/core/syllabus-draft";
 import { fetchCoursePageFile } from "../connectors/course-page-sync.js";
+import { fetchSdpFile } from "../connectors/sdp-sync.js";
 import type { BrightspaceBridge, SemesterStore } from "../interfaces.js";
 import { isPdfDocument, PDF_TEXT_VERSION } from "./pdf-pages.js";
 import { extractDocumentPages, writeBlob } from "./blob-store.js";
@@ -366,15 +368,22 @@ async function runDownloadBrightspaceMaterial(
     return mat;
   const isIlias = mat.sourceKind === "ilias_file";
   const isPage = mat.sourceKind === "course_page_file";
+  const isSdp = mat.sourceKind === "sdp_file";
   if (
-    (mat.sourceKind !== "brightspace_content" && !isIlias && !isPage) ||
+    (mat.sourceKind !== "brightspace_content" && !isIlias && !isPage && !isSdp) ||
     !mat.remoteOrgUnitId ||
     !mat.remoteTopicId
   ) {
     return mat;
   }
-  const lms = isPage ? "The course page" : isIlias ? "ILIAS" : "Brightspace";
-  if (!isPage && !bridge?.fetchBinary) {
+  const lms = isPage
+    ? "The course page"
+    : isSdp
+      ? "The SDP website"
+      : isIlias
+        ? "ILIAS"
+        : "Brightspace";
+  if (!isPage && !(isSdp ? bridge?.fetchPortalPage : bridge?.fetchBinary)) {
     throw new HayzenRpcError(
       "Unavailable",
       `Downloading ${lms} files requires the Hayzen Desktop app.`,
@@ -388,6 +397,7 @@ async function runDownloadBrightspaceMaterial(
       : "";
   if (
     !isPage &&
+    !isSdp &&
     (isIlias
       ? !isIliasFilePath(iliasPath)
       : !NUMERIC_ID_RE.test(mat.remoteOrgUnitId) || !NUMERIC_ID_RE.test(mat.remoteTopicId))
@@ -403,6 +413,7 @@ async function runDownloadBrightspaceMaterial(
     ? iliasPath
     : `/d2l/api/le/1.75/${mat.remoteOrgUnitId}/content/topics/${mat.remoteTopicId}/file?stream=1`;
   const profile = getUniversity(universityId).lms;
+  const projectSite = sdpSite(getUniversity(universityId));
   const res = isPage
     ? await fetchCoursePageFile(
         mat.remoteUrl ?? "",
@@ -410,7 +421,18 @@ async function runDownloadBrightspaceMaterial(
         MAX_IMPORT_BYTES,
         signal,
       )
-    : await bridge!.fetchBinary!(universityId, apiPath, signal);
+    : !isSdp
+      ? await bridge!.fetchBinary!(universityId, apiPath, signal)
+      : projectSite
+        ? await fetchSdpFile(
+            mat.remoteTopicId,
+            projectSite,
+            universityId,
+            bridge!,
+            MAX_IMPORT_BYTES,
+            signal,
+          )
+        : null;
   if (!res) throw new HayzenRpcError("Invalid", "This file is not on a known course page.");
   if (signal.aborted) {
     throw new HayzenRpcError("Unavailable", "Download cancelled.");
@@ -601,7 +623,7 @@ const prefetching = new Set<string>();
 /**
  * Sync only lists Brightspace, ILIAS and course page files; this downloads the PDFs among them while the session is
  * still live, so they open later without signing in. Files that failed before are left for a
- * manual retry, and the run stops at the first expired session. One run per data dir at a time.
+ * manual retry, and an expired session ends the run for the files of that site. One run per data dir at a time.
  */
 export async function prefetchBrightspacePdfs(
   dataDir: string,
@@ -619,7 +641,8 @@ export async function prefetchBrightspacePdfs(
       (m) =>
         m.sourceKind === "brightspace_content" ||
         m.sourceKind === "ilias_file" ||
-        m.sourceKind === "course_page_file",
+        m.sourceKind === "course_page_file" ||
+        m.sourceKind === "sdp_file",
     );
     const outlines = listed
       .filter((m) => m.courseId && isNamedSyllabus(m))
@@ -667,8 +690,9 @@ export async function prefetchBrightspacePdfs(
     ];
     let downloaded = 0;
     let stop = false;
+    const signedOut = new Set<CourseMaterial["sourceKind"]>();
     await mapWithConcurrency(pending, 2, async (m) => {
-      if (stop || signal?.aborted) return;
+      if (stop || signal?.aborted || signedOut.has(m.sourceKind)) return;
       try {
         const res = await downloadBrightspaceMaterial(dataDir, store, bridge, universityId, m.id, {
           signal,
@@ -676,11 +700,9 @@ export async function prefetchBrightspacePdfs(
         });
         if (res.downloadState === "indexed" || res.downloadState === "cached") downloaded += 1;
       } catch (err) {
-        if (
-          err instanceof HayzenRpcError &&
-          (err.code === "Unauthorized" || err.code === "Conflict")
-        ) {
-          stop = true;
+        if (err instanceof HayzenRpcError) {
+          if (err.code === "Conflict") stop = true;
+          if (err.code === "Unauthorized") signedOut.add(m.sourceKind);
         }
       }
       if (stop || signal?.aborted) return;

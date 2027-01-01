@@ -6,6 +6,7 @@ import type {
 } from "@hayzen/contracts";
 import { lmsName, universityCapabilities, type UniversityProfile } from "@hayzen/core";
 import { coursePointsSite } from "@hayzen/core/course-points";
+import { sdpSite } from "@hayzen/core/sdp";
 
 export const CONNECTION_WORD: Readonly<Record<ConnectionState, string>> = {
   disconnected: "Not connected",
@@ -24,6 +25,7 @@ export const PROVIDER_LABEL: Readonly<
   uachieve_audit: { name: "Degree Audit", what: "Program requirements and remaining courses" },
   western_exams: { name: "Western Exam Schedule", what: "Personal exam dates, times, and rooms" },
   course_points: { name: "Course site", what: "Sheet points, tutorial attendance and hand-ins" },
+  sdp_portal: { name: "System Design Projekt", what: "Deadlines, appointments, uploads and files" },
 };
 
 /** What the student system syncs at this school. Exams with their own sign-in have their own row. */
@@ -45,6 +47,7 @@ export const PROVIDER_ORDER: readonly ConnectionProvider[] = [
   "uachieve_audit",
   "western_exams",
   "course_points",
+  "sdp_portal",
 ];
 
 /** Connection rows to show for a school. A saved SIS or audit row stays until its summary has loaded. */
@@ -60,6 +63,7 @@ export function visibleProviders(
       capabilities?.degreeAudit ?? Boolean(connectionOf(connections, "uachieve_audit")),
     western_exams: Boolean(uni.examPortalUrl),
     course_points: coursePointsSite(uni) !== undefined,
+    sdp_portal: sdpSite(uni) !== undefined,
   };
   return PROVIDER_ORDER.filter((p) => shown[p]);
 }
@@ -81,7 +85,9 @@ export function emptyCoursesMessage(connections: readonly Connection[] | undefin
 export function platformName(provider: ConnectionProvider, uni: UniversityProfile): string {
   if (provider === "brightspace") return lmsName(uni);
   return (
-    (provider === "course_points" && coursePointsSite(uni)?.name) || PROVIDER_LABEL[provider].name
+    (provider === "course_points" && coursePointsSite(uni)?.name) ||
+    (provider === "sdp_portal" && sdpSite(uni)?.name) ||
+    PROVIDER_LABEL[provider].name
   );
 }
 

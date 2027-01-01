@@ -19,6 +19,11 @@ export function weekdayOfDate(date: IsoDate): Weekday {
   return WEEKDAYS[new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12)).getUTCDay()]!;
 }
 
+/** Supervised hours of the System Design Projekt: shown on their day, but nobody has to attend. */
+export function isOptionalMeeting(m: Pick<ClassMeeting, "id">): boolean {
+  return m.id.startsWith("mtg_sdp_");
+}
+
 export type DayEntry =
   | {
       readonly kind: "class";

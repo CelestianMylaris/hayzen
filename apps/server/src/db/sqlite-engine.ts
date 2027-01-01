@@ -1409,6 +1409,7 @@ export class SqliteEngine {
     announcementCourseIds?: ReadonlyArray<CourseId> | undefined;
     sources: ReadonlyArray<Source>;
     materials?: ReadonlyArray<CourseMaterial> | undefined;
+    sdpMeetings?: ReadonlyArray<ClassMeeting> | undefined;
     proposedChanges: ReadonlyArray<ProposeChangeInput>;
     retiredAssessments?: ReadonlyArray<RetiredAssessment> | undefined;
     syncedAt: string;
@@ -1728,6 +1729,14 @@ export class SqliteEngine {
         }
       }
 
+      if (payload.sdpMeetings) {
+        this.activeDb.exec("DELETE FROM meetings WHERE id GLOB 'mtg_sdp_*';");
+        const insMtg = this.activeDb.prepare(
+          "INSERT INTO meetings (id, course_id, json) VALUES (?, ?, ?)",
+        );
+        for (const m of payload.sdpMeetings) insMtg.run(m.id, m.courseId, JSON.stringify(m));
+      }
+
       const insChg = this.activeDb.prepare(
         "INSERT INTO changes (id, status, created_at, json) VALUES (?, ?, ?, ?)",
       );
@@ -1913,7 +1922,8 @@ export class SqliteEngine {
             revision: this.getRevision(),
           });
       if (meetings.length > 0) {
-        this.activeDb.exec("DELETE FROM meetings;");
+        // The SDP website keeps its own sessions, which no timetable lists.
+        this.activeDb.exec("DELETE FROM meetings WHERE id NOT GLOB 'mtg_sdp_*';");
         const insMtg = this.activeDb.prepare(
           "INSERT INTO meetings (id, course_id, json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET course_id = excluded.course_id, json = excluded.json",
         );

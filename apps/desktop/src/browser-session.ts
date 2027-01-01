@@ -29,6 +29,7 @@ import { blackboardMePath } from "@hayzen/core/blackboard";
 import { buildBlackboardApiScript } from "./blackboard-session-fetch.js";
 import { iliasMembershipsPath, isIliasFilePath, isIliasSignedIn } from "@hayzen/core/ilias";
 import { coursePointsSignInUrl, coursePointsSite } from "@hayzen/core/course-points";
+import { sdpSignInUrl, sdpSite } from "@hayzen/core/sdp";
 import { buildIliasScript } from "./ilias-session-fetch.js";
 import type {
   BrightspaceBridge,
@@ -1307,6 +1308,7 @@ export function createElectronBrightspaceBridge(
     let windowTitle = `Sign in to ${uni.shortName} — Hayzen`;
 
     const pointsSite = coursePointsSite(uni);
+    const projectSite = sdpSite(uni);
     const sisStart = sisEntryUrl(uni);
     const auditStart = auditEntryUrl(uni);
     if (platform === "banner_sis" && uni.sis && sisStart) {
@@ -1332,6 +1334,9 @@ export function createElectronBrightspaceBridge(
     } else if (platform === "course_points" && pointsSite) {
       startUrl = coursePointsSignInUrl(pointsSite);
       windowTitle = `Sign in to ${pointsSite.name} — Hayzen`;
+    } else if (platform === "sdp_portal" && projectSite) {
+      startUrl = sdpSignInUrl(projectSite);
+      windowTitle = `Sign in to ${projectSite.name} — Hayzen`;
     } else {
       targetPlatform = "brightspace";
     }
