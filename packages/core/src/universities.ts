@@ -1,6 +1,7 @@
 import { matchesPeopleSoftComponentBase } from "./peoplesoft.js";
 import type { CoursePageConfig } from "./course-page.js";
 import { iliasMembershipsPath } from "./ilias.js";
+import type { SdpSiteConfig } from "./sdp.js";
 import { isSupportedTimezone } from "./time.js";
 import type {
   PlatformDriverKind,
@@ -66,6 +67,8 @@ export interface IliasDriverConfig {
   readonly coursePages?: readonly CoursePageConfig[];
   /** ILIAS courses that give their dates only in a document. Each lists one semester. */
   readonly courseSchedules?: readonly IliasCourseSchedule[];
+  /** A project course with its own website and sign-in. */
+  readonly sdp?: SdpSiteConfig;
 }
 
 /** Dates copied by hand from a course's own document. Nothing is handed in on ILIAS, so students mark them done. */
@@ -679,6 +682,11 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
             },
           },
         ],
+        sdp: {
+          name: "sdp.uni-freiburg.de",
+          origin: "https://sdp.uni-freiburg.de",
+          filesOrigin: "https://supabase.sdp.informatik.uni-freiburg.de",
+        },
         courseSchedules: [
           {
             key: "mechanik_26ws",

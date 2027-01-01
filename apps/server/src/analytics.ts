@@ -432,7 +432,7 @@ export class Analytics {
     this.batches.set(key, r);
     for (const { provider: connector, state, error } of current) {
       if (state !== "connected" && state !== "error" && state !== "needs_reauth") continue;
-      if (connector === "course_points") continue;
+      if (connector === "course_points" || connector === "sdp_portal") continue;
       const k = `connector:${school}:${connector}`;
       const previous = this.batches.get(k);
       const row =

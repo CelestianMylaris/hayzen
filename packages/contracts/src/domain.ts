@@ -772,6 +772,7 @@ export const ConnectionProviderSchema = z.enum([
   "uachieve_audit",
   "western_exams",
   "course_points",
+  "sdp_portal",
 ]);
 export type ConnectionProvider = z.infer<typeof ConnectionProviderSchema>;
 

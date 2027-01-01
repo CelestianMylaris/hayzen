@@ -242,7 +242,7 @@ export function pruneDroppedCourse(
     ["tasks", OWN_TASKS],
     [
       "materials",
-      `${OWNED} AND (json_extract(json,'$.sourceKind') NOT IN ('brightspace_content','ilias_file','course_page_file') OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
+      `${OWNED} AND (json_extract(json,'$.sourceKind') NOT IN ('brightspace_content','ilias_file','course_page_file','sdp_file') OR sha256 IS NOT NULL OR json_extract(json,'$.downloadState') IN ('cached','indexed'))`,
     ],
     [
       "assessments",

@@ -1,5 +1,6 @@
 import type { Connection, ConnectionProvider, UniversityId } from "@hayzen/contracts";
 import { coursePointsSite, isCoursePointsHomeUrl } from "./course-points.js";
+import { isSdpHomeUrl, sdpSite } from "./sdp.js";
 import {
   getUniversity,
   isBrightspaceHomeUrl,
@@ -189,6 +190,10 @@ export function isPlatformSignInCompleteUrl(
       const site = coursePointsSite(uni);
       return site !== undefined && isCoursePointsHomeUrl(url, site);
     }
+    case "sdp_portal": {
+      const site = sdpSite(uni);
+      return site !== undefined && isSdpHomeUrl(url, site);
+    }
     case "uachieve_audit":
       if (!uni.audit) return false;
       return uni.audit.driver === "peoplesoft_cs"
@@ -279,6 +284,7 @@ export function configuredProvidersForUniversity(universityId: UniversityId): Co
   if (uni.audit) out.push("uachieve_audit");
   if (uni.examPortalUrl) out.push("western_exams");
   if (coursePointsSite(uni)) out.push("course_points");
+  if (sdpSite(uni)) out.push("sdp_portal");
   return out;
 }
 

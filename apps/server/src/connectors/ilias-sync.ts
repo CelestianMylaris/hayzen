@@ -3,6 +3,7 @@ import {
   HayzenRpcError,
   type Assessment,
   type AssessmentId,
+  type Connection,
   type Course,
   type CourseMaterial,
   type MaterialId,
@@ -31,6 +32,7 @@ import { guessMimeType } from "../materials/service.js";
 import { dueDisplay } from "./canvas-sync.js";
 import { readCoursePage } from "./course-page-sync.js";
 import { syncCoursePoints, withEarlierPoints } from "./course-points-sync.js";
+import { sdpCoursePrefix, syncSdp, type SdpResult } from "./sdp-sync.js";
 
 const MAX_PAGES = 200;
 const MAX_DEPTH = 6;
@@ -154,9 +156,10 @@ export async function syncIliasLms(deps: {
   const pointsConnection = saved.connections.find(
     (c) => c.provider === "course_points" && c.universityId === universityId,
   );
-  // The points site is contacted only after the student signed in to it once.
-  const pointsOn =
-    pointsConnection?.lastSuccessAt !== undefined && pointsConnection.state !== "disconnected";
+  // A site with its own sign-in is contacted only after the student signed in to it once.
+  const isOn = (c: Connection | undefined) =>
+    c?.lastSuccessAt !== undefined && c.state !== "disconnected";
+  const pointsOn = isOn(pointsConnection);
   const unreadPages: string[] = [];
   for (const page of config.coursePages ?? []) {
     if (isPastGermanSemester(page.term, config.timeZone, now)) continue;
@@ -193,6 +196,47 @@ export async function syncIliasLms(deps: {
     if (!result.read) unreadPages.push(page.name);
     for (const material of result.materials) materials.set(material.id, material);
     for (const row of result.rows) rows.set(row.assessment.id, row);
+  }
+
+  let sdp: SdpResult | null = null;
+  const sdpConnection = saved.connections.find(
+    (c) => c.provider === "sdp_portal" && c.universityId === universityId,
+  );
+  if (config.sdp && isOn(sdpConnection)) {
+    check();
+    emit({
+      platform: "brightspace",
+      phase: "fetching",
+      message: "Reading System Design Projekt…",
+      done: courses.length,
+      total: courses.length,
+    });
+    sdp = await syncSdp({
+      site: config.sdp,
+      universityId,
+      timeZone: config.timeZone,
+      bridge,
+      store,
+      previous: sdpConnection,
+      signal,
+    });
+    check();
+  }
+  // Between semesters the website still shows the last one.
+  if (sdp && isPastGermanSemester(sdp.course.term, config.timeZone, now)) sdp = null;
+  if (sdp) {
+    pageCourses.push(sdp.course);
+    for (const material of sdp.materials) materials.set(material.id, material);
+    for (const row of sdp.rows) rows.set(row.assessment.id, row);
+  } else {
+    // Listed without being read, so nothing already saved is archived before its semester is over.
+    pageCourses.push(
+      ...saved.courses.filter(
+        (c) =>
+          c.id.startsWith(sdpCoursePrefix(universityId)) &&
+          !isPastGermanSemester(c.term, config.timeZone, now),
+      ),
+    );
   }
 
   const previous = await store.getSemester();
@@ -234,6 +278,7 @@ export async function syncIliasLms(deps: {
     assessments,
     sources: [...rows.values()].map((r) => r.source),
     materials: [...materials.values()],
+    ...(sdp ? { sdpMeetings: sdp.meetings } : {}),
     proposedChanges,
     syncedAt,
   });

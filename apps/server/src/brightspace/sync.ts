@@ -55,7 +55,9 @@ import { syncMoodleLms } from "../connectors/moodle-sync.js";
 import { syncCanvasLms } from "../connectors/canvas-sync.js";
 import { syncBlackboardLms } from "../connectors/blackboard-sync.js";
 import { syncCoursePoints } from "../connectors/course-points-sync.js";
+import { syncSdp } from "../connectors/sdp-sync.js";
 import { coursePointsSite } from "@hayzen/core/course-points";
+import { sdpSite } from "@hayzen/core/sdp";
 import { syncWesternExams } from "../connectors/western-exams-sync.js";
 import { incomingCourseTerm, singleAcademicTerm } from "../db/term-archive.js";
 import { parseBrightspaceContentToc } from "../materials/service.js";
@@ -176,7 +178,8 @@ export function createBrightspaceService(deps: {
         (conn.provider === "brightspace" ||
           (!uni.separateSisSignIn &&
             conn.provider !== "western_exams" &&
-            conn.provider !== "course_points")) &&
+            conn.provider !== "course_points" &&
+            conn.provider !== "sdp_portal")) &&
         (conn.state === "connected" ||
           conn.state === "syncing" ||
           conn.state === "waiting_for_signin"),
@@ -249,7 +252,11 @@ export function createBrightspaceService(deps: {
         }
 
         const pointsSite = targetPlatform === "course_points" ? coursePointsSite(uni) : undefined;
-        if (targetPlatform === "course_points" && (!pointsSite || !deps.bridge.fetchPortalPage))
+        const projectSite = targetPlatform === "sdp_portal" ? sdpSite(uni) : undefined;
+        if (
+          (targetPlatform === "course_points" || targetPlatform === "sdp_portal") &&
+          ((!pointsSite && !projectSite) || !deps.bridge.fetchPortalPage)
+        )
           throw new HayzenRpcError("Unavailable", "This school has no course site to sign in to.");
 
         const prevSemester = await deps.store.getSemester();
@@ -302,16 +309,18 @@ export function createBrightspaceService(deps: {
             }
           }
 
-          if (pointsSite) {
+          if (pointsSite || projectSite) {
+            const access = {
+              universityId,
+              bridge: deps.bridge,
+              store: deps.store,
+              previous: prevTarget,
+            };
             try {
-              // This only confirms the sign-in; the sync that follows stores the points.
-              await syncCoursePoints({
-                site: pointsSite,
-                universityId,
-                bridge: deps.bridge,
-                store: deps.store,
-                previous: prevTarget,
-              });
+              // This only confirms the sign-in; the sync that follows stores what was read.
+              if (pointsSite) await syncCoursePoints({ site: pointsSite, ...access });
+              if (projectSite && uni.lms?.driver === "ilias_lms")
+                await syncSdp({ site: projectSite, timeZone: uni.lms.timeZone, ...access });
               const latest = await deps.store.getSemester();
               return latest.connections.find((c) => c.provider === targetPlatform) ?? waiting;
             } finally {
