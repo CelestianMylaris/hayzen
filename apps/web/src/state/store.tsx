@@ -1286,7 +1286,7 @@ export function HayzenProvider({ children }: { readonly children: ReactNode }) {
       if (failed.length > 0 && !succeeded) {
         setLastSync({
           ok: false,
-          message: failed[0]?.error ?? "Sign in again to finish syncing.",
+          message: failed[0]?.error ?? "Sign in to finish syncing.",
           at: Date.now(),
         });
       } else {

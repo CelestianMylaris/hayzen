@@ -36,7 +36,7 @@ To connect later, or to sign in again:
    - **uoCampus** — weekly class timetable (rooms, instructors, class numbers), official midterm and final exam schedule (every room for split exams), official final grades & CGPA from your course history, and holds
    - **My Academic Requirements** (uoCampus) — degree requirements, units still needed, and the courses that would satisfy them
 
-   At the **University of Illinois Urbana-Champaign**, sign in with your NetID. The degree audit asks for its own MFA approval, so choose **Sign in again** on its row if it does not connect by itself. Hayzen syncs:
+   At the **University of Illinois Urbana-Champaign**, sign in with your NetID. The degree audit asks for its own MFA approval, so choose **Sign in** on its row if it does not connect by itself. Hayzen syncs:
    - **Canvas** — active courses, assignment deadlines, your submissions and released grades, and announcements. "OPEN LEARNING" sites (orientation, workshops, advising) are left out
    - **Degree audit** — requirement progress and the courses that would satisfy what is left. Hayzen reads your most recent audit, so request one in the Degree Audit System first. That system is offline from 12:01 to 6:00 a.m. Central
 
@@ -69,7 +69,7 @@ To connect later, or to sign in again:
 
    Select **York University (Keele Campus)** and sign in to [eClass](https://eclass.yorku.ca/) with Passport York. This connection reads active courses and due or closing dates visible in the Moodle timeline. Submitted work may disappear from the timeline. [Import your timetable](#import-a-york-timetable) separately from Calendar. Grades, files and degree audits do not sync. Projections use York's undergraduate nine-point scale. Percentage cutoffs are guidelines.
 
-   Select **Concordia University (Montreal)**, click **LOGIN** on [Moodle](https://moodle.concordia.ca/moodle/my/) and sign in with your Concordia account. Then click **Sign in again** beside **SIS Portal** to connect the Student Centre separately.
+   Select **Concordia University (Montreal)**, click **LOGIN** on [Moodle](https://moodle.concordia.ca/moodle/my/) and sign in with your Concordia account. Then click **Sign in** beside **SIS Portal** to connect the Student Centre separately.
    - **Moodle** syncs active courses and due or closing dates on your timeline. Submitted work may disappear from the timeline. Moodle grades and files do not sync.
    - **Student Centre** syncs your weekly timetable and official grades from My Course History. Between terms, look for the upcoming schedule on **Today** or open a week in that term on **Calendar**. Degree requirements do not sync.
    - **Exam dates** are experimental. Hayzen checks My Exam Schedule, but no exams were posted during testing. Confirm your dates in the Student Centre.
@@ -131,7 +131,7 @@ Check the dates and course matches before saving. Choose **Calendar only** for a
 **How Hayzen keeps your course list honest and clean:**
 
 - **Honest session checks:** Hayzen checks whether a live session cookie exists in its isolated browser partition without spawning hidden windows or exposing cookies. If your university SSO expires, Hayzen marks the connection as needing sign-in rather than faking a successful sync.
-- **Background refresh (optional).** In **Settings → University**, turn on **Refresh Brightspace courses in the background** after your first sync. While the desktop app is open, Hayzen re-syncs your courses about every 30 minutes with your current sign-in, outside your notification quiet hours. It never asks you to sign in: when your session expires, the connection shows **Sign in again** and refresh waits until you do. SIS and degree audit still sync manually. Deadline changes still go to your Inbox for approval.
+- **Background refresh (optional).** In **Settings → University**, turn on **Refresh Brightspace courses in the background** after your first sync. While the desktop app is open, Hayzen re-syncs your courses about every 30 minutes with your current sign-in, outside your notification quiet hours. It never asks you to sign in: when your session expires, the connection shows **Sign in** and refresh waits until you do. SIS and degree audit still sync manually. Deadline changes still go to your Inbox for approval.
 - **Automatic Lab / Tutorial merging:** Companion Brightspace shells (such as separate Lab or Tutorial sections) are automatically merged into their parent course so deadlines, files, and grades stay in one place.
 
 Don't see your university yet? Anyone can add a school in under 40 lines — see [CONTRIBUTING-UNIVERSITIES.md](../../CONTRIBUTING-UNIVERSITIES.md) or file a [University integration request](../../.github/ISSUE_TEMPLATE/university_request.yml).
