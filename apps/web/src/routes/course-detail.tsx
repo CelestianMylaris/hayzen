@@ -20,7 +20,7 @@ import {
   evaluateCourseGrades,
   getLocalParts,
   getUniversity,
-  lmsName,
+  platformOf,
   isSubmittedLate,
   MATERIAL_CATEGORY_ORDER,
   organizeCourseMaterials,
@@ -265,12 +265,12 @@ export function assessmentRestoreInput(a: Assessment) {
 // ── Row actions: everything a student does to one assessment ──────────────────
 function AssessmentActions({
   a,
-  lms,
+  platform,
   demo = false,
 }: {
   readonly a: Assessment;
-  /** The school's LMS by name, for "Open on Canvas". */
-  readonly lms: string;
+  /** Where the item lives, for "Open on Canvas". */
+  readonly platform: string;
   readonly demo?: boolean;
 }) {
   const { mutate } = useHayzen();
@@ -341,7 +341,7 @@ function AssessmentActions({
         )}
         {!demo && a.url && (
           <MenuItem onClick={() => openExternal(a.url)}>
-            <ExternalLink /> Open on {lms}
+            <ExternalLink /> Open on {platform}
           </MenuItem>
         )}
         {/* Brightspace reports hand-ins for tracked work, so only untracked work is marked by hand. */}
@@ -468,7 +468,7 @@ function LmsHomeLink({
       ? `${brightspaceOrigin}/d2l/home/${encodeURIComponent(course.brightspaceOrgId)}`
       : null);
   if (demo || !url) return null;
-  const label = lmsName(uni);
+  const label = platformOf(uni, url);
   return (
     <button
       type="button"
@@ -618,7 +618,7 @@ export function AssessmentTable(props: {
   const categories = new Map((props.course.grading?.categories ?? []).map((c) => [c.id, c]));
   if (props.items.length === 0) return null;
   const open = !props.collapsible || (openOverride ?? props.defaultOpen ?? true);
-  const lms = lmsName(getUniversity(props.course.universityId));
+  const uni = getUniversity(props.course.universityId);
 
   const update = async (
     a: Assessment,
@@ -664,6 +664,7 @@ export function AssessmentTable(props: {
         </thead>
         <tbody>
           {props.items.map((a) => {
+            const platform = platformOf(uni, a.url ?? props.course.lmsUrl);
             const cat = a.categoryId ? categories.get(a.categoryId) : undefined;
             const counts = assessmentCounts(props.course, props.grades, a);
             const dropped = props.droppedIds.has(a.id);
@@ -703,7 +704,7 @@ export function AssessmentTable(props: {
                           variant="secondary"
                           title={
                             a.drop === "lms"
-                              ? `Dropped on ${lms}`
+                              ? `Dropped on ${platform}`
                               : a.drop === "student"
                                 ? "You dropped this one"
                                 : "Dropped under course drop-lowest rule"
@@ -716,7 +717,7 @@ export function AssessmentTable(props: {
                       {a.state === "missing" && !isMissed && <Badge variant="error">Missing</Badge>}
                       {a.state === "excused" && <Badge variant="secondary">Excused</Badge>}
                     </div>
-                    <AssessmentActions a={a} lms={lms} demo={props.demo} />
+                    <AssessmentActions a={a} platform={platform} demo={props.demo} />
                   </div>
                   <AssessmentDetails a={a} category={cat?.name} />
                 </td>
@@ -748,7 +749,7 @@ export function AssessmentTable(props: {
                       value={a.weight}
                       max={100}
                       label={`Weight of ${a.title}`}
-                      locked={isLmsReported(a, "weight") ? `From ${lms}` : undefined}
+                      locked={isLmsReported(a, "weight") ? `From ${platform}` : undefined}
                       onCommit={(weight) => update(a, { weight })}
                     />
                   )}
@@ -758,7 +759,7 @@ export function AssessmentTable(props: {
                     value={a.score}
                     max={150}
                     label={`Score on ${a.title}`}
-                    locked={isLmsReported(a, "score") ? `From ${lms}` : undefined}
+                    locked={isLmsReported(a, "score") ? `From ${platform}` : undefined}
                     onCommit={(score) => update(a, { score })}
                     placeholder="add"
                   />
@@ -1701,7 +1702,7 @@ function CourseDetail({ courseId }: { readonly courseId: string }) {
           />
           {outlineOnly.length > 0 && (
             <Section
-              title={`In the outline, not on ${lmsName(getUniversity(course.universityId))}`}
+              title={`In the outline, not on ${platformOf(getUniversity(course.universityId), course.lmsUrl)}`}
               aside={<span className="nums">{outlineOnly.length}</span>}
             >
               <ul className="card divided text-[0.8125rem]">

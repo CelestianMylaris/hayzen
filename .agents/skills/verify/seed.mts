@@ -97,7 +97,10 @@ export async function seed(dataDir: string): Promise<void> {
         observedAt: syncedAt,
       },
     });
-    const algebra = course("alg", "Algebra", "Algebra: Vorlesung", { color: "moss" });
+    const algebra = course("alg", "Algebra", "Algebra: Vorlesung", {
+      color: "moss",
+      lmsUrl: "https://ilias.uni-freiburg.de/go/crs/1",
+    });
 
     const sources: Source[] = [];
     const work = (c: Course, n: number, due: string, extra: Partial<Assessment> = {}) => {

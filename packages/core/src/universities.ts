@@ -1481,6 +1481,13 @@ export function lmsName(
   return uni.lms?.driver === "moodle_lms" ? "Moodle" : "Brightspace";
 }
 
+/** What a link opens on: the LMS by name, or the host of anything kept elsewhere, such as a public course page. */
+export function platformOf(uni: UniversityProfile, url: string | undefined): string {
+  if (!url || !URL.canParse(url)) return lmsName(uni);
+  const { origin, hostname } = new URL(url);
+  return origin === lmsOrigin(uni) ? lmsName(uni) : hostname;
+}
+
 export function lmsHomeUrl(uni: UniversityProfile): string {
   if (uni.lms?.driver === "ilias_lms") return uni.lms.origin + iliasMembershipsPath;
   if (uni.lms?.driver === "canvas_lms") return `${uni.lms.origin}/courses`;

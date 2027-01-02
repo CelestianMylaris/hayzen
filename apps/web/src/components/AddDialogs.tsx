@@ -16,7 +16,7 @@ import {
   getUniversity,
   isDropped,
   isLmsReported,
-  lmsName,
+  platformOf,
 } from "@hayzen/core";
 import { AlertCircle, Check, ExternalLink, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -280,8 +280,10 @@ function ItemEditor({
     categoryId && categoryId !== "none" ? categories.find((c) => c.id === categoryId) : undefined;
   const categoryManaged = Boolean(selectedCategory);
   const weightLocked = assessment !== undefined && isLmsReported(assessment, "weight");
-  const assessmentLms = lmsName(
-    getUniversity(courses.find((c) => c.id === assessment?.courseId)?.universityId ?? "carleton"),
+  const assessmentCourse = courses.find((c) => c.id === assessment?.courseId);
+  const platform = platformOf(
+    getUniversity(assessmentCourse?.universityId ?? "carleton"),
+    assessment?.url ?? assessmentCourse?.lmsUrl,
   );
   const othersInCategory = selectedCategory
     ? (semester?.assessments ?? []).filter(
@@ -535,7 +537,7 @@ function ItemEditor({
                 <p className="text-[0.8125rem] text-fg-muted">
                   {trackedStatus(assessment, settings?.timezone)}
                   <span className="block text-xs text-fg-subtle">
-                    Your LMS reports this one, so it updates on each sync.
+                    {platform} reports this one, so it updates on each sync.
                   </span>
                 </p>
                 {assessment.url && (
@@ -546,7 +548,7 @@ function ItemEditor({
                     className="flex-none"
                     onClick={() => openExternal(assessment.url)}
                   >
-                    <ExternalLink /> Open in the LMS
+                    <ExternalLink /> Open on {platform}
                   </Button>
                 )}
               </div>
@@ -582,7 +584,7 @@ function ItemEditor({
                   {droppedByRule
                     ? "The course’s drop-lowest rule leaves this one out."
                     : assessment.drop === "lms"
-                      ? `${assessmentLms} dropped this grade. Turn this off if it should count.`
+                      ? `${platform} dropped this grade. Turn this off if it should count.`
                       : "Leave this one out of your course grade."}
                 </p>
               </div>
