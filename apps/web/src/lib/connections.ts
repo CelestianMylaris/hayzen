@@ -13,7 +13,7 @@ export const CONNECTION_WORD: Readonly<Record<ConnectionState, string>> = {
   waiting_for_signin: "Waiting for sign-in…",
   connected: "Connected",
   syncing: "Syncing…",
-  needs_reauth: "Needs sign-in again",
+  needs_reauth: "Needs sign-in",
   error: "Sync problem",
 };
 
@@ -75,7 +75,7 @@ export function emptyCoursesMessage(connections: readonly Connection[] | undefin
     : state === "syncing"
       ? "Course sync is running."
       : state === "needs_reauth"
-        ? "Sign in again to sync your courses."
+        ? "Sign in to sync your courses."
         : state === "error"
           ? "Course sync failed. Open University settings for details."
           : "Courses appear here after your first sync.";

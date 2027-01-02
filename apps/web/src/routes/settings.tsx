@@ -936,7 +936,7 @@ function University({ onError }: { readonly onError: (m: string | null) => void 
                   onClick={() => void signInPlatform(p)}
                 >
                   <LogIn />
-                  {effectiveState === "needs_reauth" ? "Sign in again" : "Sign in"}
+                  Sign in
                 </Button>
               )}
               {(isThisSyncing || isThisSigningIn) && <Spinner className="size-3.5 text-primary" />}

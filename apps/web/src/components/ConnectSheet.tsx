@@ -200,7 +200,7 @@ function PlatformRow(props: {
           onClick={() => onSignIn(provider)}
         >
           <LogIn />
-          {effectiveState === "needs_reauth" ? "Sign in again" : "Sign in"}
+          Sign in
         </Button>
       )}
       {isSigningIn && <Spinner size="xs" className="mt-1 text-muted-foreground" />}
@@ -412,8 +412,8 @@ export function ConnectSheet() {
             <div className="flex items-center gap-3">
               <Mascot pose="reauth" className="size-16 flex-none" />
               <p className="text-[0.8125rem] text-muted-foreground">
-                <span className="block font-medium text-foreground">Your sign-in expired.</span>
-                Sign in again and Hayzen picks up where it left off.
+                <span className="block font-medium text-foreground">You need to sign in.</span>
+                Sign in and Hayzen picks up where it left off.
               </p>
             </div>
           )}

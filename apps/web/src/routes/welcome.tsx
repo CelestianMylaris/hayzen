@@ -431,11 +431,11 @@ function UniversityBand({ offline }: { readonly offline: boolean }) {
             key={c.provider}
             icon={<AlertCircle className="size-4 text-warning-foreground" />}
             title={`${platformName(c.provider, profile)} didn't finish`}
-            detail={c.error ?? "Sign in again to sync it."}
+            detail={c.error ?? "Sign in to sync it."}
             action={
               c.state === "needs_reauth" ? (
                 <Button size="xs" variant="outline" onClick={() => void connect()}>
-                  Sign in again
+                  Sign in
                 </Button>
               ) : (
                 <Button size="xs" variant="outline" onClick={() => void retrySync()}>
