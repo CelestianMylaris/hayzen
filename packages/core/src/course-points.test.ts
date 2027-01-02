@@ -9,7 +9,7 @@ import {
   parsePassedBuilds,
   type CoursePointsConfig,
 } from "./course-points.js";
-import { getUniversity } from "./universities.js";
+import { getUniversity, platformOf } from "./universities.js";
 
 const site: CoursePointsConfig = {
   name: "git.example.org",
@@ -98,4 +98,14 @@ it("recognises the end of the sign-in", () => {
   expect(isCoursePointsHomeUrl("https://evil.test/api/users/me/courses", site)).toBe(false);
   expect(coursePointsSite(getUniversity("freiburg"))?.name).toBe("git.proglang.de");
   expect(coursePointsSite(getUniversity("carleton"))).toBeUndefined();
+});
+
+it("names the platform a course really runs on, not the university's LMS", () => {
+  const freiburg = getUniversity("freiburg");
+  expect(platformOf(freiburg, "https://proglang.github.io/teaching/26ws/eidp.html")).toBe(
+    "proglang.github.io",
+  );
+  expect(platformOf(freiburg, "https://sdp.uni-freiburg.de/timeline")).toBe("sdp.uni-freiburg.de");
+  expect(platformOf(freiburg, "https://ilias.uni-freiburg.de/go/crs/1")).toBe("ILIAS");
+  expect(platformOf(freiburg, undefined)).toBe("ILIAS");
 });

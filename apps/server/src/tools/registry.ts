@@ -39,6 +39,8 @@ import {
   simulateCgpa,
   universityLetterGrade,
   currentLetterGrade,
+  getUniversity,
+  platformOf,
 } from "@hayzen/core";
 import type { SemesterStore } from "../interfaces.js";
 import { compactToolSchema, EAGER_TOOL_NAMES, searchToolCatalog } from "./exposure.js";
@@ -355,6 +357,7 @@ const BASE_TOOLS = [
             id: c.id,
             code: c.code,
             name: c.name,
+            platform: platformOf(getUniversity(c.universityId), c.lmsUrl),
             instructor: c.instructor,
           })),
           assessments: assessments.map((a) => ({
@@ -512,7 +515,10 @@ const BASE_TOOLS = [
 
       return {
         data: scopedToolData(termId, {
-          course: withoutAccountLinks(course),
+          course: {
+            ...withoutAccountLinks(course),
+            platform: platformOf(getUniversity(course.universityId), course.lmsUrl),
+          },
           ...(termId ? { archive: semester.termLabel, readOnly: true } : {}),
           outlines,
           ...(unread && !termId
