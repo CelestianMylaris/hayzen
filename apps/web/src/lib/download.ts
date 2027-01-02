@@ -1,3 +1,31 @@
+const EXTENSIONS: Record<string, readonly string[]> = {
+  "application/pdf": [".pdf"],
+  "application/json": [".json"],
+  "application/msword": [".doc"],
+  "application/vnd.ms-powerpoint": [".ppt"],
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+  "image/gif": [".gif"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+  "text/csv": [".csv"],
+  "text/html": [".html", ".htm"],
+  "text/markdown": [".md", ".markdown"],
+  "text/plain": [".txt"],
+};
+
+export function materialFileName(title: string, mimeType: string): string {
+  const name = title.replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").trim();
+  const known = EXTENSIONS[mimeType];
+  const own = known
+    ? known.find((extension) => name.toLowerCase().endsWith(extension))
+    : /\.[a-z0-9]{1,8}$/i.exec(name)?.[0];
+  const stem = own ? name.slice(0, -own.length) : name;
+  const extension = own ? name.slice(stem.length) : (known?.[0] ?? "");
+  return (stem.slice(0, 100 - extension.length).trim() || "Hayzen file") + extension;
+}
+
 /** Saves text as a file through the browser's download flow (works in the desktop app too). */
 export function downloadText(fileName: string, text: string, mime: string): void {
   downloadBlob(fileName, new Blob([text], { type: mime }));
