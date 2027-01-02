@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CloudDownload,
+  Download,
   FileText,
   LassoSelect,
   Layers,
@@ -44,6 +45,7 @@ import { pageStrokeWidth, projectPageRect } from "~/lib/page-annotation-geometry
 import { useAttachToAi } from "~/components/chat/ComposerContextChips";
 import { CourseTag, MOD_KEY } from "~/components/bits";
 import { Button } from "~/components/ui/button";
+import { downloadMaterial, materialFileName } from "~/lib/download";
 import { notifyFlashcardsChanged } from "~/lib/flashcardEvents";
 import { cx, relativeTime } from "~/lib/format";
 import {
@@ -1079,6 +1081,16 @@ export function MaterialViewer({
     }
   };
 
+  const saveCopy = async (url: string) => {
+    if (!material) return;
+    setActionError(null);
+    try {
+      await downloadMaterial(materialFileName(material.title, material.mimeType), url);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  };
+
   const fullMessage = `A message can carry up to ${MAX_CONTEXT_ITEMS} attachments. Remove one first.`;
   const attachPage = () => {
     if (!material) return;
@@ -1419,7 +1431,7 @@ export function MaterialViewer({
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       {/* One row: page, then the tools for it. The tab strip already names the document unless it's side by side. */}
-      <div className="flex h-10 flex-none items-center gap-1 border-b border-border/70 px-1.5">
+      <div className="flex min-h-10 flex-none flex-wrap items-center gap-1 border-b border-border/70 px-1.5">
         {showTitle && (
           <div
             className="flex min-w-0 flex-1 items-center gap-1.5 pl-1"
@@ -1462,7 +1474,7 @@ export function MaterialViewer({
           </Button>
         </div>
         {!showTitle && <span className="flex-1" />}
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {hasDocument && isPdf && (
             <div
               role="radiogroup"
@@ -1547,6 +1559,17 @@ export function MaterialViewer({
                 Brightspace
               </Button>
             )}
+          {blobUrl && (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={() => void saveCopy(blobUrl)}
+              aria-label="Save a copy"
+              title="Save a copy"
+            >
+              <Download />
+            </Button>
+          )}
           <Button
             size="icon-xs"
             variant="ghost-muted"

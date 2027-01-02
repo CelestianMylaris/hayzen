@@ -4,6 +4,7 @@ import { MAX_NOTEBOOK_PAGES } from "@hayzen/contracts/protocol";
 import { pageIdentityAt } from "@hayzen/core";
 import { ArrowDown, ArrowUp, Download, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { materialFileName } from "~/lib/download";
 import { errorMessage, type RpcTransport } from "~/rpc/client";
 
 export function saveLocalNotebookFile(data: Blob, name: string): void {
@@ -16,12 +17,6 @@ export function saveLocalNotebookFile(data: Blob, name: string): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-const sanitizeFilename = (title: string) =>
-  title
-    .replace(/[<>:"/\\|?*\p{Cc}]/gu, "_")
-    .trim()
-    .slice(0, 100) || "Hayzen notebook";
 
 export function NotebookPageControls({
   material,
@@ -81,7 +76,7 @@ export function NotebookPageControls({
       const { notebookPdf } = await import("@hayzen/core/notebook-pdf");
       saveLocalNotebookFile(
         new Blob([notebookPdf(layout, annotations)], { type: "application/pdf" }),
-        `${sanitizeFilename(layout.title)}.pdf`,
+        materialFileName(layout.title, "application/pdf"),
       );
     } catch (e) {
       setError(errorMessage(e));
